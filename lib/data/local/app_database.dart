@@ -1,0 +1,83 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:suvamove/data/local/daos/break_dao.dart';
+import 'package:suvamove/data/local/daos/exercise_dao.dart';
+import 'package:suvamove/data/local/daos/favourite_dao.dart';
+import 'package:suvamove/data/local/daos/pain_dao.dart';
+import 'package:suvamove/data/local/daos/profile_dao.dart';
+import 'package:suvamove/data/local/daos/routine_dao.dart';
+import 'package:suvamove/data/local/daos/session_dao.dart';
+import 'package:suvamove/data/local/daos/sync_meta_dao.dart';
+import 'package:suvamove/data/local/tables/break_schedules_table.dart';
+import 'package:suvamove/data/local/tables/exercises_table.dart';
+import 'package:suvamove/data/local/tables/favourites_table.dart';
+import 'package:suvamove/data/local/tables/pain_entries_table.dart';
+import 'package:suvamove/data/local/tables/routine_items_table.dart';
+import 'package:suvamove/data/local/tables/routines_table.dart';
+import 'package:suvamove/data/local/tables/session_logs_table.dart';
+import 'package:suvamove/data/local/tables/sync_columns.dart';
+import 'package:suvamove/data/local/tables/sync_meta_table.dart';
+import 'package:suvamove/data/local/tables/user_profiles_table.dart';
+
+part 'app_database.g.dart';
+
+/// Offline-first SQLite database (single source of truth) managed with Drift.
+@DriftDatabase(
+  tables: [
+    ExercisesTable,
+    PainEntries,
+    Routines,
+    RoutineItems,
+    BreakSchedules,
+    SessionLogs,
+    Favourites,
+    UserProfiles,
+    SyncMeta,
+  ],
+  daos: [
+    PainDao,
+    ExerciseDao,
+    RoutineDao,
+    BreakDao,
+    SessionDao,
+    FavouriteDao,
+    ProfileDao,
+    SyncMetaDao,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  /// Opens the production SQLite database in the app documents directory.
+  AppDatabase() : super(_openConnection());
+
+  /// Opens an ephemeral in-memory database for unit and widget tests.
+  AppDatabase.inMemory() : super(NativeDatabase.memory());
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator m) async {
+          await m.createAll();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          // Future schema migrations go here:
+          // if (from < 2) { await m.addColumn(...); }
+        },
+        beforeOpen: (OpeningDetails details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dir.path, 'suvamove.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
