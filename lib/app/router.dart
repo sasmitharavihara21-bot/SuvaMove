@@ -1,5 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:suvamove/data/local/app_database.dart';
+import 'package:suvamove/data/remote/auth_data_source.dart';
 import 'package:suvamove/presentation/auth/login_screen.dart';
 import 'package:suvamove/presentation/auth/register_screen.dart';
 import 'package:suvamove/presentation/body_map/body_map_screen.dart';
@@ -13,12 +16,70 @@ import 'package:suvamove/presentation/routines/routine_builder_screen.dart';
 import 'package:suvamove/presentation/routines/routine_detail_screen.dart';
 import 'package:suvamove/presentation/routines/routines_screen.dart';
 import 'package:suvamove/presentation/session/session_screen.dart';
+import 'package:suvamove/providers/auth_provider.dart';
 
-/// Provides the application's [GoRouter] configuration.
+/// [ChangeNotifier] bridging Riverpod auth and profile streams to [GoRouter].
+class RouterRefreshNotifier extends ChangeNotifier {
+  /// Creates a [RouterRefreshNotifier] listening to auth and profile updates.
+  RouterRefreshNotifier(Ref ref) {
+    ref.listen<AsyncValue<AuthUser?>>(
+      authStateProvider,
+      (_, _) => notifyListeners(),
+    );
+    ref.listen<AsyncValue<UserProfile?>>(
+      userProfileProvider,
+      (_, _) => notifyListeners(),
+    );
+  }
+}
+
+/// Provides the application's [GoRouter] configuration with auth/onboarding guards.
 final routerProvider = Provider<GoRouter>((ref) {
+  final refreshListenable = RouterRefreshNotifier(ref);
+  ref.onDispose(refreshListenable.dispose);
+
   return GoRouter(
     initialLocation: '/login',
+    refreshListenable: refreshListenable,
+    redirect: (context, state) {
+      final authState = ref.read(authStateProvider);
+      final profileState = ref.read(userProfileProvider);
+      final loc = state.matchedLocation;
+
+      if (authState.isLoading) {
+        return loc == '/splash' ? null : '/splash';
+      }
+
+      final user = authState.asData?.value;
+      if (user == null) {
+        if (loc == '/login' || loc == '/register') {
+          return null;
+        }
+        return '/login';
+      }
+
+      if (profileState.isLoading) {
+        return loc == '/splash' ? null : '/splash';
+      }
+
+      final profile = profileState.asData?.value;
+      if (profile == null || profile.disclaimerAcceptedAt == null) {
+        return loc == '/onboarding' ? null : '/onboarding';
+      }
+
+      if (loc == '/login' ||
+          loc == '/register' ||
+          loc == '/onboarding' ||
+          loc == '/splash') {
+        return '/body';
+      }
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const _SplashLoadingScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
@@ -97,3 +158,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+class _SplashLoadingScreen extends StatelessWidget {
+  const _SplashLoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Semantics(
+        label: 'Loading SuvaMove',
+        child: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      ),
+    );
+  }
+}

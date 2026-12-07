@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:suvamove/app/suva_move_app.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/presentation/auth/login_screen.dart';
+import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/database_provider.dart';
 
 void main() {
@@ -11,7 +12,8 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('SuvaMoveApp boots to the LoginScreen placeholder', (tester) async {
+  testWidgets('SuvaMoveApp boots to LoginScreen when unauthenticated',
+      (tester) async {
     final db = AppDatabase.inMemory();
     addTearDown(db.close);
 
@@ -19,6 +21,8 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          userProfileProvider.overrideWith((ref) => Stream.value(null)),
         ],
         child: const SuvaMoveApp(),
       ),
@@ -26,7 +30,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
-    expect(find.text('Sign In — Coming Soon'), findsOneWidget);
+    expect(find.text('SuvaMove'), findsOneWidget);
+    expect(find.text('Move without pain.'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 }
