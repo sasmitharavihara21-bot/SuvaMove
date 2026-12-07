@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "893187677749",
+    "project_id": "suvamove",
+    "storage_bucket": "suvamove.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:893187677749:android:6bb10966b83e5b74c3db7c",
+        "android_client_info": {
+          "package_name": "com.e223486.suvamove"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhSdqB6CN37T1XrvUCH1ZKU9GSAYPN9bI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
