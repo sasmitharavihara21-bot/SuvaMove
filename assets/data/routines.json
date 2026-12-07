@@ -1,0 +1,115 @@
+[
+  {
+    "id": "preset_neck_release",
+    "name": "Neck release (5 min)",
+    "targetArea": "neck",
+    "level": "gentle",
+    "description": "Gentle neck and upper-shoulder movements that may help relieve stiffness from screen time.",
+    "items": [
+      { "exerciseId": "neck_chin_tuck", "durationSeconds": 60 },
+      { "exerciseId": "neck_side_tilt", "durationSeconds": 60 },
+      { "exerciseId": "neck_gentle_turn", "durationSeconds": 60 },
+      { "exerciseId": "neck_shoulder_blade_squeeze", "durationSeconds": 60 },
+      { "exerciseId": "neck_upper_trap_release", "durationSeconds": 60 }
+    ]
+  },
+  {
+    "id": "preset_desk_reset",
+    "name": "Desk reset (8 min)",
+    "targetArea": "upperBack",
+    "level": "beginner",
+    "description": "An 8-minute full upper-body and wrist break designed for desk workers.",
+    "items": [
+      { "exerciseId": "neck_chin_tuck", "durationSeconds": 60 },
+      { "exerciseId": "shoulders_roll_back", "durationSeconds": 60 },
+      { "exerciseId": "shoulders_chest_opener", "durationSeconds": 60 },
+      { "exerciseId": "upper_back_cat_cow", "durationSeconds": 60 },
+      { "exerciseId": "upper_back_seated_twist", "durationSeconds": 60 },
+      { "exerciseId": "wrists_flexor_stretch", "durationSeconds": 60 },
+      { "exerciseId": "wrists_extensor_stretch", "durationSeconds": 60 },
+      { "exerciseId": "legs_ankle_circles", "durationSeconds": 60 }
+    ]
+  },
+  {
+    "id": "preset_lower_back_relief",
+    "name": "Lower back relief (6 min)",
+    "targetArea": "lowerBack",
+    "level": "gentle",
+    "description": "Calm floor and supported movements that may help ease lower-back tightness.",
+    "items": [
+      { "exerciseId": "lower_back_pelvic_tilt", "durationSeconds": 60 },
+      { "exerciseId": "lower_back_knee_to_chest", "durationSeconds": 90 },
+      { "exerciseId": "lower_back_supine_twist", "durationSeconds": 60 },
+      { "exerciseId": "lower_back_child_pose", "durationSeconds": 90 },
+      { "exerciseId": "lower_back_standing_hinge", "durationSeconds": 60 }
+    ]
+  },
+  {
+    "id": "preset_wrist_care",
+    "name": "Wrist care (3 min)",
+    "targetArea": "wrists",
+    "level": "beginner",
+    "description": "Quick forearm and finger mobility routine for typing and mouse comfort.",
+    "items": [
+      { "exerciseId": "wrists_flexor_stretch", "durationSeconds": 45 },
+      { "exerciseId": "wrists_extensor_stretch", "durationSeconds": 45 },
+      { "exerciseId": "wrists_prayer_press", "durationSeconds": 45 },
+      { "exerciseId": "wrists_finger_spread", "durationSeconds": 45 }
+    ]
+  },
+  {
+    "id": "preset_shoulder_unwind",
+    "name": "Shoulder unwind",
+    "targetArea": "shoulders",
+    "level": "gentle",
+    "description": "Smooth shoulder mobility exercises that may help ease tension around the upper torso.",
+    "items": [
+      { "exerciseId": "shoulders_roll_back", "durationSeconds": 45 },
+      { "exerciseId": "shoulders_cross_body", "durationSeconds": 45 },
+      { "exerciseId": "shoulders_chest_opener", "durationSeconds": 45 },
+      { "exerciseId": "shoulders_pendulum_swing", "durationSeconds": 60 },
+      { "exerciseId": "shoulders_wall_angels", "durationSeconds": 45 }
+    ]
+  },
+  {
+    "id": "preset_drivers_stretch",
+    "name": "Driver's stretch",
+    "targetArea": "lowerBack",
+    "level": "beginner",
+    "description": "Post-drive mobility sequence focusing on neck, chest, hips, and calves.",
+    "items": [
+      { "exerciseId": "neck_gentle_turn", "durationSeconds": 45 },
+      { "exerciseId": "shoulders_chest_opener", "durationSeconds": 45 },
+      { "exerciseId": "lower_back_standing_hinge", "durationSeconds": 45 },
+      { "exerciseId": "legs_figure_four", "durationSeconds": 45 },
+      { "exerciseId": "legs_calf_stretch", "durationSeconds": 60 }
+    ]
+  },
+  {
+    "id": "preset_study_break",
+    "name": "Study break",
+    "targetArea": "neck",
+    "level": "beginner",
+    "description": "Short seated reset to refresh posture between study blocks.",
+    "items": [
+      { "exerciseId": "neck_side_tilt", "durationSeconds": 45 },
+      { "exerciseId": "upper_back_hug_stretch", "durationSeconds": 45 },
+      { "exerciseId": "upper_back_thoracic_extension", "durationSeconds": 45 },
+      { "exerciseId": "wrists_finger_spread", "durationSeconds": 45 }
+    ]
+  },
+  {
+    "id": "preset_leg_reset",
+    "name": "Leg reset",
+    "targetArea": "legs",
+    "level": "moderate",
+    "description": "Gentle lower-body stretches that may help relieve stiffness after long sitting or standing.",
+    "items": [
+      { "exerciseId": "legs_ankle_circles", "durationSeconds": 45 },
+      { "exerciseId": "legs_calf_stretch", "durationSeconds": 60 },
+      { "exerciseId": "legs_hamstring_hinge", "durationSeconds": 60 },
+      { "exerciseId": "legs_quad_stretch", "durationSeconds": 60 },
+      { "exerciseId": "legs_figure_four", "durationSeconds": 45 }
+    ]
+  }
+]

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/app/router.dart';
+import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/utils/app_logger.dart';
+import 'package:suvamove/data/local/seed_service.dart';
+import 'package:suvamove/providers/seed_provider.dart';
 import 'package:suvamove/providers/theme_provider.dart';
 
 /// Root [MaterialApp] widget configuring SuvaMove's theme and routing.
@@ -11,6 +15,14 @@ class SuvaMoveApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AsyncValue<Result<SeedSummary>>>(seedProvider, (_, next) {
+      next.whenOrNull(
+        error: (error, stackTrace) {
+          AppLogger.error('Startup seed provider error', error, stackTrace);
+        },
+      );
+    });
+
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(routerProvider);
 

@@ -1,0 +1,395 @@
+[
+  {
+    "id": "neck_chin_tuck",
+    "name": "Seated Chin Tuck",
+    "bodyArea": "neck",
+    "instructions": [
+      "Sit tall with your shoulders relaxed and gaze straight ahead.",
+      "Gently glide your chin straight back as if making a double chin.",
+      "Hold for 3 seconds while keeping your jaw relaxed.",
+      "Return smoothly to your starting posture and repeat."
+    ],
+    "durationSeconds": 30,
+    "difficulty": "gentle",
+    "illustrationKey": "neck_chin_tuck",
+    "safetyNote": "May help relieve stiffness. Stop if you feel sharp pain or dizziness."
+  },
+  {
+    "id": "neck_side_tilt",
+    "name": "Gentle Side Neck Tilt",
+    "bodyArea": "neck",
+    "instructions": [
+      "Sit upright with both shoulders resting down away from your ears.",
+      "Slowly tilt your right ear toward your right shoulder.",
+      "Hold comfortably for 15 seconds, then switch sides."
+    ],
+    "durationSeconds": 40,
+    "difficulty": "beginner",
+    "illustrationKey": "neck_side_tilt",
+    "safetyNote": "Avoid pulling on your head. Stop if you feel sharp pain or tingling."
+  },
+  {
+    "id": "neck_gentle_turn",
+    "name": "Slow Neck Rotation",
+    "bodyArea": "neck",
+    "instructions": [
+      "Keep your spine tall and eyes level with the horizon.",
+      "Slowly turn your head to look over your left shoulder within a comfortable range.",
+      "Pause for 3 seconds, then rotate smoothly to the right."
+    ],
+    "durationSeconds": 40,
+    "difficulty": "gentle",
+    "illustrationKey": "neck_gentle_turn",
+    "safetyNote": "Move slowly without forcing the end range. Stop if you feel sharp pain."
+  },
+  {
+    "id": "neck_shoulder_blade_squeeze",
+    "name": "Scapular Posture Squeeze",
+    "bodyArea": "neck",
+    "instructions": [
+      "Sit or stand tall with arms resting at your sides.",
+      "Gently draw your shoulder blades back and slightly downward.",
+      "Hold for 5 seconds, then release slowly."
+    ],
+    "durationSeconds": 40,
+    "difficulty": "beginner",
+    "illustrationKey": "neck_shoulder_blade_squeeze",
+    "safetyNote": "Keep your neck long and relaxed. Stop if you feel sharp pain."
+  },
+  {
+    "id": "neck_upper_trap_release",
+    "name": "Upper Trapezius Breath Release",
+    "bodyArea": "neck",
+    "instructions": [
+      "Rest your hands lightly on your thighs and sit tall.",
+      "Inhale and gently shrug your shoulders up slightly.",
+      "Exhale slowly and let your shoulders drop completely heavy."
+    ],
+    "durationSeconds": 30,
+    "difficulty": "gentle",
+    "illustrationKey": "neck_upper_trap_release",
+    "safetyNote": "May help relieve stiffness. Keep movements smooth and pain-free."
+  },
+  {
+    "id": "shoulders_roll_back",
+    "name": "Backward Shoulder Rolls",
+    "bodyArea": "shoulders",
+    "instructions": [
+      "Stand or sit upright with arms hanging loosely.",
+      "Lift both shoulders gently upward, then roll them back and down.",
+      "Continue in slow, smooth circles at a comfortable pace."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "shoulders_roll_back",
+    "safetyNote": "Keep circles small if you notice clicking or discomfort. Stop if sharp pain occurs."
+  },
+  {
+    "id": "shoulders_cross_body",
+    "name": "Cross-Body Shoulder Stretch",
+    "bodyArea": "shoulders",
+    "instructions": [
+      "Bring one arm gently across your chest at shoulder height.",
+      "Support your upper arm with your opposite hand above or below the elbow.",
+      "Hold for 20 seconds per side while breathing steadily."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "shoulders_cross_body",
+    "safetyNote": "Avoid pressing directly on the elbow joint. Stop if you feel sharp pain."
+  },
+  {
+    "id": "shoulders_wall_angels",
+    "name": "Supported Wall Slides",
+    "bodyArea": "shoulders",
+    "instructions": [
+      "Stand with your back against a wall and knees softly bent.",
+      "Raise your arms into a comfortable goalpost position.",
+      "Slowly slide your arms upward and back down within a pain-free range."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "moderate",
+    "illustrationKey": "shoulders_wall_angels",
+    "safetyNote": "Do not arch your lower back. Stop if you feel pinching or sharp pain."
+  },
+  {
+    "id": "shoulders_chest_opener",
+    "name": "Seated Chest Opener",
+    "bodyArea": "shoulders",
+    "instructions": [
+      "Sit near the front of your chair with feet flat on the floor.",
+      "Reach both hands behind you to rest on the sides of the chair or your lower back.",
+      "Gently lift your chest and take 3 slow breaths."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "shoulders_chest_opener",
+    "safetyNote": "Keep your ribs soft and avoid straining your neck. Stop if sharp pain occurs."
+  },
+  {
+    "id": "shoulders_pendulum_swing",
+    "name": "Gentle Pendulum Swing",
+    "bodyArea": "shoulders",
+    "instructions": [
+      "Lean forward slightly, supporting yourself with one hand on a desk or chair.",
+      "Let your opposite arm hang completely relaxed.",
+      "Gently sway your body so the hanging arm makes small, effortless circles."
+    ],
+    "durationSeconds": 60,
+    "difficulty": "gentle",
+    "illustrationKey": "shoulders_pendulum_swing",
+    "safetyNote": "Let gravity do the work without forcing the arm. Stop if sharp pain occurs."
+  },
+  {
+    "id": "upper_back_seated_twist",
+    "name": "Gentle Seated Thoracic Turn",
+    "bodyArea": "upperBack",
+    "instructions": [
+      "Sit tall with feet flat on the floor and hands resting on opposite shoulders.",
+      "Exhale and gently rotate your upper torso to the right.",
+      "Return to center, then rotate smoothly to the left."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "upper_back_seated_twist",
+    "safetyNote": "Rotate only within an easy, comfortable range. Stop if sharp pain occurs."
+  },
+  {
+    "id": "upper_back_thoracic_extension",
+    "name": "Chair Back Extension",
+    "bodyArea": "upperBack",
+    "instructions": [
+      "Sit tall with your mid-back resting against a supportive chair back.",
+      "Place your hands behind your head or across your chest.",
+      "Gently lean your upper back slightly over the chair, then return upright."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "upper_back_thoracic_extension",
+    "safetyNote": "Keep the movement small and controlled. Stop if you feel sharp pain."
+  },
+  {
+    "id": "upper_back_hug_stretch",
+    "name": "Self-Hug Upper Back Stretch",
+    "bodyArea": "upperBack",
+    "instructions": [
+      "Wrap both arms gently around your torso as if giving yourself a hug.",
+      "Round your upper back slightly and tuck your chin softly.",
+      "Hold for 20 seconds while breathing into your upper back."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "upper_back_hug_stretch",
+    "safetyNote": "May help relieve stiffness between the shoulder blades. Stop if sharp pain occurs."
+  },
+  {
+    "id": "upper_back_cat_cow",
+    "name": "Seated Cat-Cow",
+    "bodyArea": "upperBack",
+    "instructions": [
+      "Sit tall with hands resting on your knees.",
+      "Inhale, gently lift your chest, and draw your shoulders back.",
+      "Exhale, softly round your upper back, and look toward your lap."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "upper_back_cat_cow",
+    "safetyNote": "Move smoothly with your breath. Stop if you feel sharp pain."
+  },
+  {
+    "id": "lower_back_knee_to_chest",
+    "name": "Single Knee-to-Chest",
+    "bodyArea": "lowerBack",
+    "instructions": [
+      "Lie on your back with knees bent and feet flat on a mat.",
+      "Gently draw one knee toward your chest, holding behind your thigh.",
+      "Hold for 20 seconds, then switch legs."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "lower_back_knee_to_chest",
+    "safetyNote": "Keep your head and shoulders relaxed on the floor. Stop if sharp pain occurs."
+  },
+  {
+    "id": "lower_back_pelvic_tilt",
+    "name": "Supine Pelvic Tilts",
+    "bodyArea": "lowerBack",
+    "instructions": [
+      "Lie on your back with knees bent and feet hip-width apart.",
+      "Gently flatten your lower back into the floor by tilting your pelvis.",
+      "Pause for 3 seconds, then relax back to neutral."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "lower_back_pelvic_tilt",
+    "safetyNote": "Use a gentle effort rather than bracing hard. Stop if sharp pain occurs."
+  },
+  {
+    "id": "lower_back_child_pose",
+    "name": "Supported Child's Pose",
+    "bodyArea": "lowerBack",
+    "instructions": [
+      "Kneel comfortably on a mat with hips resting toward your heels.",
+      "Walk your hands forward and rest your forehead on a cushion or the mat.",
+      "Take 4 slow, deep breaths into your lower back."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "lower_back_child_pose",
+    "safetyNote": "Place a folded towel under knees or hips if needed. Stop if sharp pain occurs."
+  },
+  {
+    "id": "lower_back_supine_twist",
+    "name": "Gentle Knee Sway",
+    "bodyArea": "lowerBack",
+    "instructions": [
+      "Lie on your back with knees bent together and arms out to the sides.",
+      "Slowly let both knees sway a few inches to the right.",
+      "Return to center and sway gently to the left."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "lower_back_supine_twist",
+    "safetyNote": "Keep the range small and comfortable. Stop if you feel sharp or radiating pain."
+  },
+  {
+    "id": "lower_back_standing_hinge",
+    "name": "Supported Standing Back Stretch",
+    "bodyArea": "lowerBack",
+    "instructions": [
+      "Stand facing a sturdy desk or counter with hands resting on the edge.",
+      "Step back slightly and soften your knees as you hinge gently at the hips.",
+      "Hold for 20 seconds, keeping your spine long."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "lower_back_standing_hinge",
+    "safetyNote": "Keep knees slightly bent and avoid bouncing. Stop if sharp pain occurs."
+  },
+  {
+    "id": "wrists_flexor_stretch",
+    "name": "Wrist Flexor Stretch",
+    "bodyArea": "wrists",
+    "instructions": [
+      "Extend one arm forward with your palm facing up.",
+      "With your other hand, gently draw your fingers downward toward the floor.",
+      "Hold for 20 seconds, then switch sides."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "wrists_flexor_stretch",
+    "safetyNote": "Stretch only until a mild pull is felt. Stop if you feel sharp pain or numbness."
+  },
+  {
+    "id": "wrists_extensor_stretch",
+    "name": "Wrist Extensor Stretch",
+    "bodyArea": "wrists",
+    "instructions": [
+      "Extend one arm forward with your palm facing down.",
+      "With your opposite hand, gently guide the back of your hand toward your body.",
+      "Hold for 20 seconds, then switch sides."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "wrists_extensor_stretch",
+    "safetyNote": "Keep your elbow softly extended without locking. Stop if sharp pain occurs."
+  },
+  {
+    "id": "wrists_prayer_press",
+    "name": "Gentle Prayer Stretch",
+    "bodyArea": "wrists",
+    "instructions": [
+      "Bring your palms together in front of your chest with fingers pointing up.",
+      "Slowly lower your hands toward your waist while keeping palms lightly touching.",
+      "Hold for 20 seconds, then shake your hands out gently."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "wrists_prayer_press",
+    "safetyNote": "Stop if you feel tingling, numbness, or sharp wrist pain."
+  },
+  {
+    "id": "wrists_finger_spread",
+    "name": "Tendon Glides & Finger Spread",
+    "bodyArea": "wrists",
+    "instructions": [
+      "Hold your hands in front of you and spread your fingers wide for 3 seconds.",
+      "Gently curl your fingers into a soft fist without squeezing tightly.",
+      "Open slowly and repeat at an easy rhythm."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "wrists_finger_spread",
+    "safetyNote": "May help relieve stiffness from typing. Stop if sharp pain occurs."
+  },
+  {
+    "id": "legs_calf_stretch",
+    "name": "Wall Calf Stretch",
+    "bodyArea": "legs",
+    "instructions": [
+      "Stand facing a wall with hands resting lightly at shoulder height.",
+      "Step one foot back, keeping the back heel pressed gently toward the floor.",
+      "Hold for 20 seconds, then switch legs."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "legs_calf_stretch",
+    "safetyNote": "Keep your back knee comfortable and avoid bouncing. Stop if sharp pain occurs."
+  },
+  {
+    "id": "legs_hamstring_hinge",
+    "name": "Seated Hamstring Stretch",
+    "bodyArea": "legs",
+    "instructions": [
+      "Sit near the front edge of a sturdy chair and extend one heel forward.",
+      "Keep your back tall and hinge slightly forward from the hips.",
+      "Hold for 20 seconds, then switch legs."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "legs_hamstring_hinge",
+    "safetyNote": "Avoid rounding your lower back. Stop if you feel sharp pain behind the knee."
+  },
+  {
+    "id": "legs_quad_stretch",
+    "name": "Supported Quad Stretch",
+    "bodyArea": "legs",
+    "instructions": [
+      "Stand next to a wall or sturdy chair for balance.",
+      "Bend one knee and gently hold your ankle or pant cuff behind you.",
+      "Hold for 20 seconds with knees close together, then switch sides."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "moderate",
+    "illustrationKey": "legs_quad_stretch",
+    "safetyNote": "Use a chair for balance and avoid arching your back. Stop if knee pain occurs."
+  },
+  {
+    "id": "legs_figure_four",
+    "name": "Seated Figure-Four Hip Stretch",
+    "bodyArea": "legs",
+    "instructions": [
+      "Sit tall in a chair with both feet flat on the floor.",
+      "Rest one ankle comfortably across your opposite thigh.",
+      "Hold for 20 seconds, breathing steadily, then switch sides."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "gentle",
+    "illustrationKey": "legs_figure_four",
+    "safetyNote": "Avoid pressing down on your knee. Stop if you feel sharp hip or knee pain."
+  },
+  {
+    "id": "legs_ankle_circles",
+    "name": "Seated Ankle Circles",
+    "bodyArea": "legs",
+    "instructions": [
+      "Sit comfortably and lift one foot slightly off the floor.",
+      "Draw slow, smooth circles with your toes in both directions.",
+      "Switch to your other foot halfway through."
+    ],
+    "durationSeconds": 45,
+    "difficulty": "beginner",
+    "illustrationKey": "legs_ankle_circles",
+    "safetyNote": "May help relieve stiffness after sitting. Stop if you feel sharp pain."
+  }
+]
