@@ -134,8 +134,17 @@ class SuvaPainSlider extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('0 None', style: theme.textTheme.labelSmall),
-                Text('10 Worst', style: theme.textTheme.labelSmall),
+                Flexible(
+                  child: Text('0 None', style: theme.textTheme.labelSmall),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '10 Worst',
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
               ],
             ),
           ),

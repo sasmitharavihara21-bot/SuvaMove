@@ -82,7 +82,6 @@ class HomeShell extends ConsumerWidget {
           width: 64,
           height: 64,
           child: FloatingActionButton(
-            // TODO(prompt-11): Navigate to active Quick Reset session.
             onPressed: () => context.push('/session/quick-reset'),
             backgroundColor: SuvaTheme.coral,
             foregroundColor: Colors.white,
