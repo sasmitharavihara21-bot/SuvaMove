@@ -1,13 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/widgets/offline_banner.dart';
+import 'package:suvamove/core/widgets/suva_sync_chip.dart';
+import 'package:suvamove/data/sync/sync_models.dart';
+import 'package:suvamove/providers/sync_providers.dart';
 
-/// Main navigation shell with four bottom tabs and a Quick Reset action.
-class HomeShell extends StatelessWidget {
+/// Main navigation shell with AppBar, [SuvaSyncChip], [OfflineBanner],
+/// 4-tab bottom bar, and centre 64dp coral Quick Reset FAB.
+class HomeShell extends ConsumerWidget {
   /// Creates a [HomeShell] wrapping [navigationShell].
   const HomeShell({required this.navigationShell, super.key});
 
   /// The [StatefulNavigationShell] managing the four main branches.
   final StatefulNavigationShell navigationShell;
+
+  static const List<String> _titles = [
+    'Body Map',
+    'Routines',
+    'Breaks',
+    'Insights',
+  ];
 
   void _onDestinationSelected(int index) {
     navigationShell.goBranch(
@@ -17,44 +31,175 @@ class HomeShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final syncStatus =
+        ref.watch(syncStatusProvider).asData?.value ?? const SyncStatus.synced(null);
+    final pendingCount = ref.watch(pendingCountProvider).asData?.value ?? 0;
+    final currentIndex = navigationShell.currentIndex;
+
     return Scaffold(
-      body: navigationShell,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      appBar: AppBar(
+        title: Text(_titles[currentIndex]),
+        actions: [
+          SuvaSyncChip(
+            status: syncStatus,
+            onTap: () => ref.read(syncServiceProvider).syncNow(manual: true),
+          ),
+          const SizedBox(width: 4),
+          Semantics(
+            label: 'Profile',
+            button: true,
+            child: IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Profile',
+              onPressed: () => context.push('/profile'),
+              icon: CircleAvatar(
+                radius: 16,
+                backgroundColor: theme.colorScheme.secondaryContainer,
+                child: Icon(
+                  Icons.person_outline,
+                  size: 18,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Column(
+        children: [
+          OfflineBanner(status: syncStatus, pendingCount: pendingCount),
+          Expanded(child: navigationShell),
+        ],
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: Semantics(
         label: 'Quick Reset',
         button: true,
-        child: FloatingActionButton.extended(
-          onPressed: () {},
-          icon: const Icon(Icons.bolt),
-          label: const Text('Quick Reset'),
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: FloatingActionButton(
+            // TODO(prompt-11): Navigate to active Quick Reset session.
+            onPressed: () => context.push('/session/quick-reset'),
+            backgroundColor: SuvaTheme.coral,
+            foregroundColor: Colors.white,
+            shape: const CircleBorder(),
+            tooltip: 'Quick Reset',
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bolt, size: 22),
+                    Text(
+                      'Quick\nReset',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        height: 1.05,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: _onDestinationSelected,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.accessibility_new_outlined),
-            selectedIcon: Icon(Icons.accessibility_new),
-            label: 'Body',
+      bottomNavigationBar: BottomAppBar(
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 6,
+        padding: EdgeInsets.zero,
+        height: 68,
+        child: Row(
+          children: [
+            _NavTabItem(
+              icon: Icons.accessibility_new,
+              label: 'Body',
+              selected: currentIndex == 0,
+              onTap: () => _onDestinationSelected(0),
+            ),
+            _NavTabItem(
+              icon: Icons.self_improvement,
+              label: 'Routines',
+              selected: currentIndex == 1,
+              onTap: () => _onDestinationSelected(1),
+            ),
+            const SizedBox(width: 72),
+            _NavTabItem(
+              icon: Icons.notifications_active,
+              label: 'Breaks',
+              selected: currentIndex == 2,
+              onTap: () => _onDestinationSelected(2),
+            ),
+            _NavTabItem(
+              icon: Icons.show_chart,
+              label: 'Insights',
+              selected: currentIndex == 3,
+              onTap: () => _onDestinationSelected(3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTabItem extends StatelessWidget {
+  const _NavTabItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final activeColor = theme.colorScheme.primary;
+    final inactiveColor = theme.colorScheme.onSurfaceVariant;
+    final color = selected ? activeColor : inactiveColor;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 64,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: color, size: 22),
+                const SizedBox(height: 2),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.self_improvement_outlined),
-            selectedIcon: Icon(Icons.self_improvement),
-            label: 'Routines',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.timer_outlined),
-            selectedIcon: Icon(Icons.timer),
-            label: 'Breaks',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'Insights',
-          ),
-        ],
+        ),
       ),
     );
   }

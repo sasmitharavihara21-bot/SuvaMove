@@ -107,7 +107,7 @@ void main() {
   });
 
   group('RoutineRepository', () {
-    test('atomic transaction rollback on invalid exerciseId, uniqueness, preset guards, duplicate, reorder',
+    test('atomic rollback, uniqueness, preset guards, duplicate, reorder',
         () async {
       final repo = RoutineRepository(
         db: db,

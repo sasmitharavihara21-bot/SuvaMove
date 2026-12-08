@@ -23,7 +23,7 @@ void main() {
     await db.close();
   });
 
-  test('PainCommandNotifier surfaces AppFailure on invalid input and updates derived providers on valid entry',
+  test('PainCommandNotifier surfaces AppFailure and updates derived providers',
       () async {
     const user = AuthUser(uid: 'u1', email: 'a@b.com', displayName: 'Alex');
     final container = ProviderContainer(

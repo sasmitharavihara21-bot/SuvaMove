@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:suvamove/presentation/auth/login_screen.dart';
 import 'package:suvamove/presentation/auth/register_screen.dart';
 import 'package:suvamove/presentation/body_map/body_map_screen.dart';
 import 'package:suvamove/presentation/breaks/breaks_screen.dart';
+import 'package:suvamove/presentation/dev/gallery_screen.dart';
 import 'package:suvamove/presentation/home_shell/home_shell.dart';
 import 'package:suvamove/presentation/insights/insights_screen.dart';
 import 'package:suvamove/presentation/insights/pain_history_screen.dart';
@@ -45,6 +47,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       final authState = ref.read(authStateProvider);
       final profileState = ref.read(userProfileProvider);
       final loc = state.matchedLocation;
+
+      if (kDebugMode && loc == '/gallery') {
+        return null;
+      }
 
       if (authState.isLoading) {
         return loc == '/splash' ? null : '/splash';
@@ -116,6 +122,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pain-history',
         builder: (context, state) => const PainHistoryScreen(),
       ),
+      if (kDebugMode)
+        GoRoute(
+          path: '/gallery',
+          builder: (context, state) => const GalleryScreen(),
+        ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return HomeShell(navigationShell: navigationShell);
