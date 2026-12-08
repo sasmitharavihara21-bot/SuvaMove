@@ -454,71 +454,78 @@ class _ScheduleCard extends StatelessWidget {
         ),
       ),
       child: SuvaCard(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    schedule.label,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                Semantics(
-                  label: 'Enable ${schedule.label}',
-                  toggled: schedule.enabled,
-                  child: SizedBox(
-                    height: 48,
-                    child: Switch(
-                      value: schedule.enabled,
-                      onChanged: onToggle,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        schedule.label,
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                ),
-                Semantics(
-                  label: 'More actions for ${schedule.label}',
-                  button: true,
-                  child: PopupMenuButton<String>(
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
+                    Semantics(
+                      label: 'Enable ${schedule.label}',
+                      toggled: schedule.enabled,
+                      child: SizedBox(
+                        height: 48,
+                        child: Switch(
+                          value: schedule.enabled,
+                          onChanged: onToggle,
+                        ),
+                      ),
                     ),
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        onTap();
-                      } else if (value == 'delete') {
-                        onDelete();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
-                    ],
-                  ),
+                    Semantics(
+                      label: 'More actions for ${schedule.label}',
+                      button: true,
+                      child: PopupMenuButton<String>(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            onTap();
+                          } else if (value == 'delete') {
+                            onDelete();
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(summary, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      routineName ?? 'Quick Reset',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SuvaSyncChip(status: _toSyncStatus(schedule)),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(summary, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  routineName ?? 'Quick Reset',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SuvaSyncChip(status: _toSyncStatus(schedule)),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
