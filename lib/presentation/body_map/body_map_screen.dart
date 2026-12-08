@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
 import 'package:suvamove/providers/auth_provider.dart';
-import 'package:suvamove/providers/database_provider.dart';
+import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
-import 'package:uuid/uuid.dart';
 
 /// Placeholder screen for the interactive body pain/stiffness map.
 class BodyMapScreen extends ConsumerWidget {
@@ -60,21 +58,11 @@ class BodyMapScreen extends ConsumerWidget {
                     ),
                     OutlinedButton(
                       onPressed: () async {
-                        final uid = ref.read(currentUserProvider)?.uid;
-                        if (uid == null) return;
-                        final now = DateTime.now().toUtc();
-                        await ref.read(appDatabaseProvider).painDao.insertEntry(
-                              PainEntriesCompanion.insert(
-                                id: const Uuid().v4(),
-                                userId: uid,
-                                createdAt: now,
-                                updatedAt: now,
-                                bodyArea: 'neck',
-                                side: 'both',
-                                painLevel: 4,
-                                painType: 'stiff',
-                                loggedAt: now,
-                              ),
+                        await ref.read(painCommandProvider.notifier).create(
+                              bodyArea: 'neck',
+                              side: 'both',
+                              painLevel: 4,
+                              painType: 'stiff',
                             );
                       },
                       child: const Text('Add test pain entry'),
