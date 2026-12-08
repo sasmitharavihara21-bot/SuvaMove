@@ -197,6 +197,18 @@ class PainRepository {
     }
   }
 
+  /// Restores a soft-deleted pain entry by [id] and requests sync.
+  Future<Result<void>> restore(String id) async {
+    if (_uid() == null) return const Failure(UnauthorizedFailure());
+    try {
+      await painDao.restore(id);
+      syncRequester.requestSync();
+      return const Success(null);
+    } catch (e, st) {
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
   ValidationFailure? _validate({
     required String bodyArea,
     required String side,

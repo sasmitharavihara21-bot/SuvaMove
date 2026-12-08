@@ -132,6 +132,25 @@ class PainDao extends DatabaseAccessor<AppDatabase> with _$PainDaoMixin {
     );
   }
 
+  /// Restores a soft-deleted pain entry by [id], bumping `updatedAt` and marking `pending`.
+  Future<int> restore(String id) async {
+    final existing =
+        await (select(painEntries)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    final bumped = existing != null && !now.isAfter(existing.updatedAt)
+        ? existing.updatedAt.add(const Duration(milliseconds: 1))
+        : now;
+
+    return (update(painEntries)..where((t) => t.id.equals(id))).write(
+      PainEntriesCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(bumped),
+        syncStatus: Value(SyncStatus.pending.value),
+      ),
+    );
+  }
+
   /// Returns all entries not yet synced, ordered oldest `updatedAt` first.
   Future<List<PainEntry>> getPending() {
     return (select(painEntries)

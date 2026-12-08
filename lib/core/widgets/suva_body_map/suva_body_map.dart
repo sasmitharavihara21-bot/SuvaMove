@@ -45,7 +45,20 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    );
+    if (widget.selectedZone != null) {
+      _pulseController.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SuvaBodyMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedZone != null && !_pulseController.isAnimating) {
+      _pulseController.repeat(reverse: true);
+    } else if (widget.selectedZone == null && _pulseController.isAnimating) {
+      _pulseController.stop();
+    }
   }
 
   @override
@@ -414,7 +427,9 @@ class _LegendItem extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        Flexible(
+          child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ),
       ],
     );
   }

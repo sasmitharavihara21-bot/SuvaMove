@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -17,6 +18,7 @@ import 'package:suvamove/presentation/body_map/body_map_screen.dart';
 import 'package:suvamove/presentation/onboarding/onboarding_screen.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/database_provider.dart';
+import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 
 class _FakeConnectivity implements ConnectivityChecker {
@@ -101,6 +103,10 @@ void main() {
           syncServiceProvider.overrideWithValue(_createNoOpSyncService()),
           lastSyncedAtProvider.overrideWith((ref) => Stream<DateTime?>.value(null)),
           pendingCountProvider.overrideWith((ref) => Stream<int>.value(0)),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          latestPainPerAreaProvider.overrideWith((ref) => Stream.value(const {})),
+          routineLibraryProvider.overrideWith((ref) => Stream.value(const [])),
+          routineDetailProvider.overrideWith((ref, id) => Stream.value(null)),
           authStateProvider.overrideWith((ref) => Stream.value(user)),
           userProfileProvider.overrideWith((ref) => Stream.value(profile)),
         ],
@@ -143,6 +149,11 @@ void main() {
           syncServiceProvider.overrideWithValue(_createNoOpSyncService()),
           lastSyncedAtProvider.overrideWith((ref) => Stream<DateTime?>.value(null)),
           pendingCountProvider.overrideWith((ref) => Stream<int>.value(0)),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          latestPainPerAreaProvider.overrideWith((ref) => Stream.value(const {})),
+          routineLibraryProvider.overrideWith((ref) => Stream.value(const [])),
+          routineDetailProvider.overrideWith((ref, id) => Stream.value(null)),
+          profileProvider.overrideWith((ref) => Stream.value(profile)),
           authStateProvider.overrideWith((ref) => Stream.value(user)),
           userProfileProvider.overrideWith((ref) => Stream.value(profile)),
         ],
@@ -152,6 +163,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BodyMapScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
   });
 
   testWidgets('shows loading splash while auth stream is resolving',

@@ -15,6 +15,7 @@ import 'package:suvamove/presentation/insights/insights_screen.dart';
 import 'package:suvamove/presentation/routines/routines_screen.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/database_provider.dart';
+import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 
 class _FakeConnectivity implements ConnectivityChecker {
@@ -78,6 +79,11 @@ void main() {
           syncServiceProvider.overrideWithValue(mockSync),
           lastSyncedAtProvider.overrideWith((ref) => Stream<DateTime?>.value(null)),
           pendingCountProvider.overrideWith((ref) => Stream<int>.value(0)),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          latestPainPerAreaProvider.overrideWith((ref) => Stream.value(const {})),
+          routineLibraryProvider.overrideWith((ref) => Stream.value(const [])),
+          routineDetailProvider.overrideWith((ref, id) => Stream.value(null)),
+          profileProvider.overrideWith((ref) => Stream.value(profile)),
           authStateProvider.overrideWith((ref) => Stream.value(user)),
           userProfileProvider.overrideWith((ref) => Stream.value(profile)),
         ],
@@ -106,5 +112,8 @@ void main() {
     await tester.tap(find.text('Insights'));
     await tester.pumpAndSettle();
     expect(find.byType(InsightsScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
   });
 }

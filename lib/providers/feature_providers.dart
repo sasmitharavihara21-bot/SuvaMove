@@ -282,6 +282,10 @@ class PainCommandNotifier extends AsyncNotifier<void> {
   Future<Result<void>> deleteEntry(String id) =>
       _run(() => ref.read(painRepositoryProvider).softDelete(id));
 
+  /// Restores a soft-deleted pain entry.
+  Future<Result<void>> restoreEntry(String id) =>
+      _run(() => ref.read(painRepositoryProvider).restore(id));
+
   Future<Result<T>> _run<T>(Future<Result<T>> Function() action) async {
     state = const AsyncLoading();
     final res = await action();
