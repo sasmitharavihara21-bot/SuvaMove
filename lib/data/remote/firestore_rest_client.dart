@@ -142,10 +142,7 @@ class FirestoreRestClient {
 }
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor({
-    required this.authDataSource,
-    required this.dio,
-  });
+  _AuthInterceptor({required this.authDataSource, required this.dio});
 
   static const String _retriedKey = '_retriedAuth';
 
