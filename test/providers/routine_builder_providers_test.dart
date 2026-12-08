@@ -24,7 +24,8 @@ void main() {
       () async {
     final db = AppDatabase.inMemory();
     addTearDown(db.close);
-    await SeedService(db).seed();
+    final seedRes = await SeedService(db).seed();
+    expect(seedRes.isSuccess, isTrue);
 
     final container = ProviderContainer(
       overrides: [

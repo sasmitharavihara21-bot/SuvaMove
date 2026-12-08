@@ -1,23 +1,112 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/app/router.dart';
 import 'package:suvamove/core/errors/result.dart';
+import 'package:suvamove/core/notifications/notification_service.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
 import 'package:suvamove/core/utils/app_logger.dart';
+import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/seed_service.dart';
 import 'package:suvamove/data/remote/auth_data_source.dart';
+import 'package:suvamove/data/sync/sync_models.dart';
 import 'package:suvamove/providers/auth_provider.dart';
+import 'package:suvamove/providers/break_planner_providers.dart';
 import 'package:suvamove/providers/seed_provider.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
 
 /// Root [MaterialApp] widget configuring SuvaMove's theme and routing.
-class SuvaMoveApp extends ConsumerWidget {
+class SuvaMoveApp extends ConsumerStatefulWidget {
   /// Creates a [SuvaMoveApp].
   const SuvaMoveApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SuvaMoveApp> createState() => _SuvaMoveAppState();
+}
+
+class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
+    with WidgetsBindingObserver {
+  StreamSubscription<String>? _tapSub;
+  String? _pendingLaunchRoutineId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initNotifications();
+  }
+
+  Future<void> _initNotifications() async {
+    final service = ref.read(notificationServiceProvider);
+    await service.initialize();
+    _tapSub = service.tapRoutineIds.listen(_handleNotificationRoutineId);
+
+    final launchRes = await service.consumeLaunchRoutineId();
+    launchRes.fold(
+      onSuccess: (routineId) {
+        if (routineId != null) {
+          _pendingLaunchRoutineId = routineId;
+          _tryConsumePendingLaunchRoute();
+        }
+      },
+      onFailure: (_) {},
+    );
+  }
+
+  void _handleNotificationRoutineId(String routineId) {
+    final user = ref.read(authStateProvider).asData?.value;
+    final profile = ref.read(userProfileProvider).asData?.value;
+    final route = NotificationService.resolveRouteForRoutineId(
+      routineId: routineId,
+      isSignedIn: user != null,
+      hasAcceptedDisclaimer: profile?.disclaimerAcceptedAt != null,
+    );
+    if (route != null) {
+      ref.read(routerProvider).push(route);
+    }
+  }
+
+  void _tryConsumePendingLaunchRoute() {
+    final pending = _pendingLaunchRoutineId;
+    if (pending == null) return;
+    final user = ref.read(authStateProvider).asData?.value;
+    final profile = ref.read(userProfileProvider).asData?.value;
+    final route = NotificationService.resolveRouteForRoutineId(
+      routineId: pending,
+      isSignedIn: user != null,
+      hasAcceptedDisclaimer: profile?.disclaimerAcceptedAt != null,
+    );
+    if (route != null) {
+      _pendingLaunchRoutineId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(routerProvider).push(route);
+        }
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(notificationPermissionProvider.notifier).refresh();
+      if (ref.read(authStateProvider).asData?.value != null) {
+        ref.read(breakReminderServiceProvider).reschedule();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tapSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<Result<SeedSummary>>>(seedProvider, (_, next) {
       next.whenOrNull(
         error: (error, stackTrace) {
@@ -32,10 +121,41 @@ class SuvaMoveApp extends ConsumerWidget {
       if (next.isLoading) return;
 
       final syncService = ref.read(syncServiceProvider);
+      final reminders = ref.read(breakReminderServiceProvider);
       if (nextUser != null && nextUser.uid != prevUid) {
         syncService.start(nextUser.uid);
+        reminders.reschedule();
+        _tryConsumePendingLaunchRoute();
       } else if (nextUser == null && prevUid != null) {
+        _pendingLaunchRoutineId = null;
         syncService.stop();
+        reminders.cancelAll();
+      }
+    });
+
+    ref.listen<AsyncValue<UserProfile?>>(userProfileProvider, (prev, next) {
+      final prevReminders = prev?.asData?.value?.remindersEnabled;
+      final nextProfile = next.asData?.value;
+      if (nextProfile != null) {
+        _tryConsumePendingLaunchRoute();
+        if (prevReminders != nextProfile.remindersEnabled) {
+          final reminders = ref.read(breakReminderServiceProvider);
+          if (nextProfile.remindersEnabled) {
+            reminders.reschedule();
+          } else {
+            reminders.cancelAll();
+          }
+        }
+      }
+    });
+
+    ref.listen<AsyncValue<SyncStatus>>(syncStatusProvider, (prev, next) {
+      final wasSyncing = prev?.asData?.value is SyncStatusSyncing;
+      final isSynced = next.asData?.value is SyncStatusSynced;
+      if (wasSyncing &&
+          isSynced &&
+          ref.read(authStateProvider).asData?.value != null) {
+        ref.read(breakReminderServiceProvider).reschedule();
       }
     });
 

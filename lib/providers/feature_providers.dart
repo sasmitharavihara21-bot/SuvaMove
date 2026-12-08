@@ -9,6 +9,7 @@ import 'package:suvamove/domain/services/pain_trend_service.dart';
 import 'package:suvamove/domain/services/recommendation_service.dart';
 import 'package:suvamove/domain/services/safety_service.dart';
 import 'package:suvamove/domain/services/session_impact_service.dart';
+import 'package:suvamove/providers/break_planner_providers.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
 
@@ -425,16 +426,32 @@ class BreakCommandNotifier extends AsyncNotifier<void> {
             ),
       );
 
+  /// Toggles a break schedule's enabled state and reschedules notifications.
+  Future<Result<void>> setEnabled(String id, bool enabled) =>
+      _run(() => ref.read(breakRepositoryProvider).setEnabled(id, enabled));
+
   /// Soft-deletes a break schedule.
   Future<Result<void>> deleteSchedule(String id) =>
       _run(() => ref.read(breakRepositoryProvider).softDelete(id));
 
+  /// Soft-deletes a break schedule and reschedules notifications.
+  Future<Result<void>> softDelete(String id) => deleteSchedule(id);
+
+  /// Restores a soft-deleted break schedule and reschedules notifications.
+  Future<Result<void>> restore(String id) =>
+      _run(() => ref.read(breakRepositoryProvider).restore(id));
+
   Future<Result<T>> _run<T>(Future<Result<T>> Function() action) async {
     state = const AsyncLoading();
     final res = await action();
-    res.fold(
-      onSuccess: (_) => state = const AsyncData(null),
-      onFailure: (f) => state = AsyncError(f, StackTrace.current),
+    await res.fold(
+      onSuccess: (_) async {
+        await ref.read(breakReminderServiceProvider).reschedule();
+        state = const AsyncData(null);
+      },
+      onFailure: (f) async {
+        state = AsyncError(f, StackTrace.current);
+      },
     );
     return res;
   }

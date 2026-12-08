@@ -90,6 +90,44 @@ class BreakDao extends DatabaseAccessor<AppDatabase> with _$BreakDaoMixin {
     );
   }
 
+  /// Restores a previously soft-deleted break schedule by [id].
+  Future<int> restore(String id) async {
+    final existing =
+        await (select(breakSchedules)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    final bumped = existing != null && !now.isAfter(existing.updatedAt)
+        ? existing.updatedAt.add(const Duration(milliseconds: 1))
+        : now;
+
+    return (update(breakSchedules)..where((t) => t.id.equals(id))).write(
+      BreakSchedulesCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(bumped),
+        syncStatus: Value(SyncStatus.pending.value),
+      ),
+    );
+  }
+
+  /// Toggles the [enabled] state of a break schedule by [id].
+  Future<int> setEnabled(String id, bool enabled) async {
+    final existing =
+        await (select(breakSchedules)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    final bumped = existing != null && !now.isAfter(existing.updatedAt)
+        ? existing.updatedAt.add(const Duration(milliseconds: 1))
+        : now;
+
+    return (update(breakSchedules)..where((t) => t.id.equals(id))).write(
+      BreakSchedulesCompanion(
+        enabled: Value(enabled),
+        updatedAt: Value(bumped),
+        syncStatus: Value(SyncStatus.pending.value),
+      ),
+    );
+  }
+
   /// Returns all unsynced break schedules ordered by `updatedAt` ascending.
   Future<List<BreakSchedule>> getPending() {
     return (select(breakSchedules)

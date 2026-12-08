@@ -153,6 +153,37 @@ class BreakRepository {
     }
   }
 
+  /// Restores a soft-deleted break schedule by [id] and requests sync.
+  Future<Result<void>> restore(String id) async {
+    if (_uid() == null) return const Failure(UnauthorizedFailure());
+    try {
+      await breakDao.restore(id);
+      syncRequester.requestSync();
+      return const Success(null);
+    } catch (e, st) {
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Enables or disables a break schedule by [id] and requests sync.
+  Future<Result<void>> setEnabled(String id, bool enabled) async {
+    if (_uid() == null) return const Failure(UnauthorizedFailure());
+    try {
+      await breakDao.setEnabled(id, enabled);
+      syncRequester.requestSync();
+      return const Success(null);
+    } catch (e, st) {
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Returns all enabled, non-deleted break schedules for the current user.
+  Future<List<BreakSchedule>> getEnabled() async {
+    final uid = _uid();
+    if (uid == null) return const [];
+    return breakDao.getEnabled(uid);
+  }
+
   ValidationFailure? _validate({
     required String label,
     required int intervalMinutes,
@@ -161,8 +192,13 @@ class BreakRepository {
     required int daysMask,
   }) {
     final errors = <String, String>{};
-    final labelErr = Validators.requiredField(label, fieldName: 'Label');
-    if (labelErr != null) errors['label'] = labelErr;
+    final trimmedLabel = label.trim();
+    final labelErr = Validators.requiredField(trimmedLabel, fieldName: 'Label');
+    if (labelErr != null) {
+      errors['label'] = labelErr;
+    } else if (trimmedLabel.length < 2 || trimmedLabel.length > 30) {
+      errors['label'] = 'Label must be 2–30 characters.';
+    }
 
     final intervalErr = Validators.breakInterval(intervalMinutes);
     if (intervalErr != null) errors['intervalMinutes'] = intervalErr;
