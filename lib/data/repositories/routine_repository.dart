@@ -58,6 +58,30 @@ class RoutineDetail {
       items.fold(0, (sum, entry) => sum + entry.item.durationSeconds);
 }
 
+/// Routine row paired with computed exercise count, total duration, and
+/// first exercise illustration key for library cards.
+class RoutineSummary {
+  /// Creates a [RoutineSummary].
+  const RoutineSummary({
+    required this.routine,
+    required this.exerciseCount,
+    required this.totalDurationSeconds,
+    this.firstIllustrationKey,
+  });
+
+  /// The routine row.
+  final Routine routine;
+
+  /// Number of non-deleted steps in this routine.
+  final int exerciseCount;
+
+  /// Sum of step durations in seconds.
+  final int totalDurationSeconds;
+
+  /// Illustration key of the first exercise, if any.
+  final String? firstIllustrationKey;
+}
+
 /// Offline-first repository for preset and user-created routines.
 class RoutineRepository {
   /// Creates a [RoutineRepository].
@@ -135,6 +159,32 @@ class RoutineRepository {
         }
       }
       return filtered;
+    });
+  }
+
+  /// Watches combined preset and user routines with computed duration,
+  /// exercise count, and first exercise illustration key.
+  Stream<List<RoutineSummary>> watchAllWithStats() {
+    return watchAll().asyncMap((routines) async {
+      final summaries = <RoutineSummary>[];
+      for (final r in routines) {
+        final items = await db.routineDao.watchItemsForRoutine(r.id).first;
+        final total = items.fold<int>(0, (s, i) => s + i.durationSeconds);
+        String? firstKey;
+        if (items.isNotEmpty) {
+          final firstEx = await db.exerciseDao.getById(items.first.exerciseId);
+          firstKey = firstEx?.illustrationKey ?? items.first.exerciseId;
+        }
+        summaries.add(
+          RoutineSummary(
+            routine: r,
+            exerciseCount: items.length,
+            totalDurationSeconds: total,
+            firstIllustrationKey: firstKey,
+          ),
+        );
+      }
+      return summaries;
     });
   }
 
@@ -332,6 +382,40 @@ class RoutineRepository {
           await db.routineDao.softDeleteItem(item.id);
         }
         await db.routineDao.softDeleteRoutine(id);
+      });
+      syncRequester.requestSync();
+      return const Success(null);
+    } catch (e, st) {
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Restores a soft-deleted user routine and its items in one transaction.
+  Future<Result<void>> restore(String id) async {
+    if (_uid() == null) return const Failure(UnauthorizedFailure());
+
+    final existing = await (db.select(db.routines)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (existing == null) return const Failure(NotFoundFailure());
+    if (existing.isPreset) {
+      return const Failure(
+        ValidationFailure(
+          fieldErrors: {'routine': 'Preset routines cannot be modified.'},
+          message: 'Preset routines cannot be modified.',
+        ),
+      );
+    }
+
+    try {
+      await db.transaction(() async {
+        await db.routineDao.restoreRoutine(id);
+        final items = await (db.select(db.routineItems)
+              ..where((t) => t.routineId.equals(id) & t.isDeleted.equals(true)))
+            .get();
+        for (final item in items) {
+          await db.routineDao.restoreItem(item.id);
+        }
       });
       syncRequester.requestSync();
       return const Success(null);

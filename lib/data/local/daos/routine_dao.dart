@@ -148,6 +148,44 @@ class RoutineDao extends DatabaseAccessor<AppDatabase> with _$RoutineDaoMixin {
     );
   }
 
+  /// Restores a soft-deleted routine by [id], bumping `updatedAt` and marking `pending`.
+  Future<int> restoreRoutine(String id) async {
+    final existing =
+        await (select(routines)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    final bumped = existing != null && !now.isAfter(existing.updatedAt)
+        ? existing.updatedAt.add(const Duration(milliseconds: 1))
+        : now;
+
+    return (update(routines)..where((t) => t.id.equals(id))).write(
+      RoutinesCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(bumped),
+        syncStatus: Value(SyncStatus.pending.value),
+      ),
+    );
+  }
+
+  /// Restores a soft-deleted routine item by [id].
+  Future<int> restoreItem(String id) async {
+    final existing =
+        await (select(routineItems)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    final bumped = existing != null && !now.isAfter(existing.updatedAt)
+        ? existing.updatedAt.add(const Duration(milliseconds: 1))
+        : now;
+
+    return (update(routineItems)..where((t) => t.id.equals(id))).write(
+      RoutineItemsCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(bumped),
+        syncStatus: Value(SyncStatus.pending.value),
+      ),
+    );
+  }
+
   /// Returns unsynced routines ordered by `updatedAt` ascending.
   Future<List<Routine>> getPendingRoutines() {
     return (select(routines)

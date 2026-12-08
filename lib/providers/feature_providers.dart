@@ -349,6 +349,10 @@ class RoutineCommandNotifier extends AsyncNotifier<void> {
   Future<Result<void>> deleteRoutine(String id) =>
       _run(() => ref.read(routineRepositoryProvider).softDelete(id));
 
+  /// Restores a soft-deleted user routine.
+  Future<Result<void>> restoreRoutine(String id) =>
+      _run(() => ref.read(routineRepositoryProvider).restore(id));
+
   /// Duplicates a preset routine into a user-owned routine.
   Future<Result<String>> duplicatePreset(String presetId) =>
       _run(() => ref.read(routineRepositoryProvider).duplicatePreset(presetId));

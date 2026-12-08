@@ -16,6 +16,7 @@ import 'package:suvamove/presentation/routines/routines_screen.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/database_provider.dart';
 import 'package:suvamove/providers/feature_providers.dart';
+import 'package:suvamove/providers/routine_library_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 
 class _FakeConnectivity implements ConnectivityChecker {
@@ -82,6 +83,8 @@ void main() {
           painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
           latestPainPerAreaProvider.overrideWith((ref) => Stream.value(const {})),
           routineLibraryProvider.overrideWith((ref) => Stream.value(const [])),
+          routineSummariesProvider.overrideWith((ref) => Stream.value(const [])),
+          favouritesProvider.overrideWith((ref, t) => Stream.value(const [])),
           routineDetailProvider.overrideWith((ref, id) => Stream.value(null)),
           profileProvider.overrideWith((ref) => Stream.value(profile)),
           authStateProvider.overrideWith((ref) => Stream.value(user)),
