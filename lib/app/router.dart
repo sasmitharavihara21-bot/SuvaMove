@@ -116,7 +116,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/routine-builder',
-        builder: (context, state) => const RoutineBuilderScreen(),
+        builder: (context, state) => RoutineBuilderScreen(
+          routineId: state.uri.queryParameters['id'],
+        ),
       ),
       GoRoute(
         path: '/pain-history',
