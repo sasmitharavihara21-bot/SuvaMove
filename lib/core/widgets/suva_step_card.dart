@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/exercise_illustration.dart';
 
 /// Guided-session exercise card with top progress segments, illustration,
@@ -54,7 +55,7 @@ class SuvaStepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final tokens = SuvaTokens.of(context);
     final cardBg = darkVariant ? SuvaTheme.navy : theme.cardTheme.color;
     final fg = darkVariant ? Colors.white : theme.colorScheme.onSurface;
     final mutedFg = darkVariant
@@ -71,7 +72,7 @@ class SuvaStepCard extends StatelessWidget {
     return Card(
       color: cardBg,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(tokens.spaceLg + tokens.spaceXs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +96,7 @@ class SuvaStepCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: color,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(tokens.radiusPill),
                         ),
                       ),
                     );
@@ -110,16 +111,14 @@ class SuvaStepCard extends StatelessWidget {
                 size: 112,
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: tokens.spaceLg),
             Center(
               child: SizedBox(
                 width: 112,
                 height: 112,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: progress),
-                  duration: reducedMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 300),
+                  duration: SuvaTokens.motion(context, tokens.durationSlow),
                   builder: (context, animatedProgress, _) {
                     return CustomPaint(
                       painter: _CountdownRingPainter(

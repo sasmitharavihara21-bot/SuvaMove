@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:suvamove/core/notifications/notification_gateway.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -16,6 +18,7 @@ import 'package:suvamove/presentation/profile/profile_dialogs.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
+import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/profile_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
@@ -75,9 +78,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _showSavedSnack(BuildContext context, [String message = 'Saved']) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showSuvaSuccessSnackBar(context, message);
+  }
+
+  void _showErrorSnack(BuildContext context, String message) {
+    if (!mounted) return;
+    showSuvaErrorSnackBar(context, message);
   }
 
   Future<void> _handleSyncNow() async {
@@ -93,7 +99,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             : 'Synced $total ${total == 1 ? 'change' : 'changes'}';
         _showSavedSnack(context, text);
       },
-      onFailure: (failure) => _showSavedSnack(context, failure.message),
+      onFailure: (failure) => _showErrorSnack(context, failure.message),
     );
   }
 
@@ -166,10 +172,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final authUser = ref.watch(currentUserProvider);
     final profile = ref.watch(profileProvider).asData?.value ??
         ref.watch(userProfileProvider).asData?.value;
     final themeMode = ref.watch(themeModeProvider);
+    final hapticsEnabled = ref.watch(hapticsEnabledProvider);
     final themePref = themeModeToPrefString(themeMode);
     final syncStatus = ref.watch(syncStatusProvider).asData?.value ??
         const SyncStatus.synced(null);
@@ -356,9 +364,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Appearance', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
+                SizedBox(height: tokens.spaceXs),
                 Text('Theme mode', style: theme.textTheme.bodySmall),
-                const SizedBox(height: 10),
+                SizedBox(height: tokens.spaceSm),
                 SuvaChipGroup<String>(
                   items: _themeModes.map((e) => e.$1).toList(),
                   selected: {themePref},
@@ -372,9 +380,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     if (!context.mounted) return;
                     res.fold(
                       onSuccess: (_) => _showSavedSnack(context),
-                      onFailure: (f) => _showSavedSnack(context, f.message),
+                      onFailure: (f) => _showErrorSnack(context, f.message),
                     );
                   },
+                ),
+                Divider(height: tokens.spaceXl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Haptic feedback',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Gentle vibration on sliders and saves',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Haptic feedback',
+                      toggled: hapticsEnabled,
+                      child: SizedBox(
+                        height: tokens.minTouchTarget,
+                        child: Switch(
+                          value: hapticsEnabled,
+                          onChanged: (enabled) => ref
+                              .read(hapticsEnabledProvider.notifier)
+                              .setEnabled(enabled),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -464,15 +509,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Data and sync', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
                 Text(
                   'Last synced: $lastSyncText',
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyMedium?.tabular,
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: tokens.spaceXs),
                 Text(
                   'Pending local changes: $pendingCount',
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyMedium?.tabular,
                 ),
                 if (failedCount > 0) ...[
                   const SizedBox(height: 6),
@@ -481,7 +526,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.error,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).tabular,
                   ),
                 ],
                 const SizedBox(height: 8),

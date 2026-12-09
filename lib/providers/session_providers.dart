@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/errors/result.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/domain/models/domain_records.dart';
 import 'package:suvamove/domain/models/session_plan.dart';
 import 'package:suvamove/domain/services/session_machine.dart';
@@ -91,16 +91,17 @@ abstract interface class HapticsService {
   Future<void> sessionCompleted();
 }
 
-/// Production [HapticsService] using [HapticFeedback].
+/// Production [HapticsService] backed by [AppHaptics] so the user's haptic
+/// preference switch applies during guided sessions too.
 class FlutterHapticsService implements HapticsService {
   /// Creates a [FlutterHapticsService].
   const FlutterHapticsService();
 
   @override
-  Future<void> exerciseChanged() => HapticFeedback.mediumImpact();
+  Future<void> exerciseChanged() => AppHaptics.success();
 
   @override
-  Future<void> sessionCompleted() => HapticFeedback.heavyImpact();
+  Future<void> sessionCompleted() => AppHaptics.heavy();
 }
 
 /// Factory provider creating [SessionTicker] instances.

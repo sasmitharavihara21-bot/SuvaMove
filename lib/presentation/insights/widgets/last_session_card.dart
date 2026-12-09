@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/domain/models/insights_models.dart';
 import 'package:suvamove/domain/services/insights_summary_service.dart';
@@ -110,7 +111,7 @@ class LastSessionCard extends StatelessWidget {
                           : 'Before ${session.painBefore}',
                       style: theme.textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w700,
-                      ),
+                      ).tabular,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(

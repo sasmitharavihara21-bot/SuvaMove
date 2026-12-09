@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/suva_body_map/body_map_paths.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
 
@@ -35,8 +37,10 @@ class SuvaBodyMap extends StatefulWidget {
 }
 
 class _SuvaBodyMapState extends State<SuvaBodyMap>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _pulseController;
+  late final AnimationController _popController;
+  Set<BodyMapZone> _poppingZones = const {};
   bool _listView = false;
 
   @override
@@ -46,25 +50,67 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
-    if (widget.selectedZone != null) {
+    _popController = AnimationController(
+      vsync: this,
+      duration: SuvaTokens.standard.durationBase,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimations();
+  }
+
+  void _syncAnimations() {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion || widget.selectedZone == null) {
+      if (_pulseController.isAnimating) {
+        _pulseController.stop();
+      }
+      _pulseController.value = 0.5;
+    } else if (!_pulseController.isAnimating) {
       _pulseController.repeat(reverse: true);
+    }
+    if (reducedMotion) {
+      _popController.value = 1.0;
+      _poppingZones = const {};
     }
   }
 
   @override
   void didUpdateWidget(covariant SuvaBodyMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedZone != null && !_pulseController.isAnimating) {
-      _pulseController.repeat(reverse: true);
-    } else if (widget.selectedZone == null && _pulseController.isAnimating) {
-      _pulseController.stop();
+    final changed = <BodyMapZone>{};
+    for (final entry in widget.painByZone.entries) {
+      if (oldWidget.painByZone[entry.key] != entry.value) {
+        changed.add(entry.key);
+      }
     }
+    if (changed.isNotEmpty) {
+      final reducedMotion = MediaQuery.disableAnimationsOf(context);
+      if (reducedMotion) {
+        _poppingZones = const {};
+        _popController.value = 1.0;
+      } else {
+        _poppingZones = changed;
+        _popController.forward(from: 0);
+      }
+    }
+    _syncAnimations();
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
+    _popController.dispose();
     super.dispose();
+  }
+
+  void _handleZoneTap(BodyMapZone zone) {
+    AppHaptics.selection();
+    widget.onZoneTap(zone);
   }
 
   @override
@@ -95,7 +141,7 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
               painByZone: widget.painByZone,
               selectedZone: widget.selectedZone,
               painColors: painColors,
-              onZoneTap: widget.onZoneTap,
+              onZoneTap: _handleZoneTap,
             )
           else
             AspectRatio(
@@ -117,7 +163,7 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
                       final point = Offset(dx, dy);
                       for (final hit in zones) {
                         if (hit.path.contains(point)) {
-                          widget.onZoneTap(hit.zone);
+                          _handleZoneTap(hit.zone);
                           break;
                         }
                       }
@@ -127,11 +173,19 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
                       children: [
                         Positioned.fill(
                           child: AnimatedBuilder(
-                            animation: _pulseController,
+                            animation: Listenable.merge([
+                              _pulseController,
+                              _popController,
+                            ]),
                             builder: (context, _) {
                               final pulse = reducedMotion
                                   ? 0.5
                                   : _pulseController.value;
+                              final popValue = reducedMotion
+                                  ? 1.0
+                                  : Curves.easeOutBack.transform(
+                                      _popController.value.clamp(0.0, 1.0),
+                                    );
                               return CustomPaint(
                                 painter: _BodyMapPainter(
                                   view: widget.view,
@@ -140,6 +194,8 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
                                   selectedZone: widget.selectedZone,
                                   painColors: painColors,
                                   pulse: pulse,
+                                  poppingZones: _poppingZones,
+                                  popScale: popValue,
                                 ),
                               );
                             },
@@ -186,7 +242,7 @@ class _SuvaBodyMapState extends State<SuvaBodyMap>
         button: true,
         selected: widget.selectedZone == hit.zone,
         label: '${hit.semanticName}, $statusText',
-        onTap: () => widget.onZoneTap(hit.zone),
+        onTap: () => _handleZoneTap(hit.zone),
         child: const SizedBox.expand(),
       ),
     );
@@ -201,6 +257,8 @@ class _BodyMapPainter extends CustomPainter {
     required this.selectedZone,
     required this.painColors,
     required this.pulse,
+    required this.poppingZones,
+    required this.popScale,
   });
 
   final BodyView view;
@@ -209,6 +267,8 @@ class _BodyMapPainter extends CustomPainter {
   final BodyMapZone? selectedZone;
   final PainScaleColors painColors;
   final double pulse;
+  final Set<BodyMapZone> poppingZones;
+  final double popScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -285,9 +345,13 @@ class _BodyMapPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3.0;
 
+        final isPopping = poppingZones.contains(hit.zone);
+        final markerScale = isPopping ? (0.4 + 0.6 * popScale) : 1.0;
+        final markerRadius = 13.0 * markerScale;
+
         // 20 radius in 220x342 scales to ~40dp on typical viewports.
-        canvas.drawCircle(hit.markerCenter, 13, fillPaint);
-        canvas.drawCircle(hit.markerCenter, 13, borderPaint);
+        canvas.drawCircle(hit.markerCenter, markerRadius, fillPaint);
+        canvas.drawCircle(hit.markerCenter, markerRadius, borderPaint);
 
         final isAmber = pain >= 4 && pain <= 6;
         final textPainter = TextPainter(
@@ -297,6 +361,7 @@ class _BodyMapPainter extends CustomPainter {
               color: isAmber ? SuvaTheme.navy : Colors.white,
               fontSize: 11,
               fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           textDirection: TextDirection.ltr,
@@ -318,7 +383,9 @@ class _BodyMapPainter extends CustomPainter {
     return oldDelegate.view != view ||
         oldDelegate.painByZone != painByZone ||
         oldDelegate.selectedZone != selectedZone ||
-        oldDelegate.pulse != pulse;
+        oldDelegate.pulse != pulse ||
+        oldDelegate.popScale != popScale ||
+        oldDelegate.poppingZones != poppingZones;
   }
 }
 
@@ -376,6 +443,7 @@ class _AccessibleZoneList extends StatelessWidget {
                           ? SuvaTheme.navy
                           : Colors.white,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 )

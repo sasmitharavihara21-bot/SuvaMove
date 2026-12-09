@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
@@ -74,6 +75,7 @@ class InsightsScreen extends ConsumerWidget {
                 children: [
                   EmptyState(
                     icon: Icons.insights_outlined,
+                    illustration: EmptyIllustrationKind.noInsights,
                     title: 'Log your first pain check-in',
                     message:
                         'Track how your body feels and complete guided sessions to see your recovery trends here.',

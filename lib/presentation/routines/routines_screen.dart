@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/animated_list_item.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/exercise_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
@@ -49,6 +54,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
   }
 
   Future<void> _toggleFavourite(String routineId, bool currentlyFav) async {
+    AppHaptics.selection();
     setState(() => _optimisticFavourites[routineId] = !currentlyFav);
     final res = await ref
         .read(favouriteCommandProvider.notifier)
@@ -62,8 +68,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
       },
       onFailure: (failure) {
         setState(() => _optimisticFavourites.remove(routineId));
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(failure.message)));
+        showSuvaErrorSnackBar(context, failure.message);
       },
     );
   }
@@ -340,6 +345,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                     filter.tab == RoutineLibraryTab.myRoutines) {
                   return EmptyState(
                     icon: Icons.self_improvement,
+                    illustration: EmptyIllustrationKind.noRoutines,
                     title: 'Build your first routine',
                     message: 'Combine your favourite exercises into a personalised daily flow.',
                     actionLabel: 'New routine',
@@ -382,115 +388,127 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                       summary.totalDurationSeconds,
                     );
 
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(24),
-                          onTap: () => context.push('/routine/${routine.id}'),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                ExerciseIllustration(
-                                  illustrationKey:
-                                      summary.firstIllustrationKey ??
-                                      'neck_chin_tuck',
-                                  exerciseName: routine.name,
-                                  size: 68,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              routine.name,
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                            ),
-                                          ),
-                                          if (!routine.isPreset)
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: theme
-                                                    .colorScheme
-                                                    .secondaryContainer,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
+                    return AnimatedListItem(
+                      key: ValueKey('routine_item_${routine.id}'),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => context.push('/routine/${routine.id}'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  ExerciseIllustration(
+                                    illustrationKey:
+                                        summary.firstIllustrationKey ??
+                                        'neck_chin_tuck',
+                                    exerciseName: routine.name,
+                                    size: 68,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
                                               child: Text(
-                                                'Custom',
+                                                routine.name,
                                                 style: theme
                                                     .textTheme
-                                                    .labelSmall
+                                                    .titleMedium
                                                     ?.copyWith(
                                                       fontWeight:
-                                                          FontWeight.w700,
+                                                          FontWeight.w800,
                                                     ),
                                               ),
                                             ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$areaLabel · $durationLabel · $levelLabel',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${summary.exerciseCount} exercises',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Semantics(
-                                  container: true,
-                                  excludeSemantics: true,
-                                  label: isFav
-                                      ? 'Remove from favourites'
-                                      : 'Add to favourites',
-                                  button: true,
-                                  child: IconButton(
-                                    constraints: const BoxConstraints(
-                                      minWidth: 48,
-                                      minHeight: 48,
+                                            if (!routine.isPreset)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .secondaryContainer,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  'Custom',
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$areaLabel · $durationLabel · $levelLabel',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              )
+                                              .tabular,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${summary.exerciseCount} exercises',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              )
+                                              .tabular,
+                                        ),
+                                      ],
                                     ),
-                                    onPressed: () =>
-                                        _toggleFavourite(routine.id, isFav),
-                                    icon: Icon(
-                                      isFav
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      color: isFav
-                                          ? SuvaTheme.coral
-                                          : theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  Semantics(
+                                    container: true,
+                                    excludeSemantics: true,
+                                    label: isFav
+                                        ? 'Remove from favourites'
+                                        : 'Add to favourites',
+                                    button: true,
+                                    child: IconButton(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      onPressed: () =>
+                                          _toggleFavourite(routine.id, isFav),
+                                      icon: Icon(
+                                        isFav
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
+                                        color: isFav
+                                            ? SuvaTheme.coral
+                                            : theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

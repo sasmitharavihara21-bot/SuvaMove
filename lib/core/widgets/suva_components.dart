@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:suvamove/core/services/haptics.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 
-/// Rounded 24px card container matching SuvaMove's surface styling.
+/// Rounded card container matching SuvaMove's surface styling.
 class SuvaCard extends StatelessWidget {
   /// Creates a [SuvaCard].
   const SuvaCard({
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding,
     this.color,
     super.key,
   });
@@ -13,18 +15,19 @@ class SuvaCard extends StatelessWidget {
   /// Card content.
   final Widget child;
 
-  /// Inner padding.
-  final EdgeInsetsGeometry padding;
+  /// Inner padding (defaults to `SuvaTokens.spaceLg + SuvaTokens.spaceXs`).
+  final EdgeInsetsGeometry? padding;
 
   /// Optional background color override.
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = SuvaTokens.of(context);
     return Card(
       color: color,
       child: Padding(
-        padding: padding,
+        padding: padding ?? EdgeInsets.all(tokens.spaceLg + tokens.spaceXs),
         child: child,
       ),
     );
@@ -60,9 +63,10 @@ class SuvaChipGroup<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = SuvaTokens.of(context);
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: tokens.spaceSm,
+      runSpacing: tokens.spaceSm,
       children: items.map((item) {
         final isSelected = selected.contains(item);
         return ConstrainedBox(
@@ -71,10 +75,13 @@ class SuvaChipGroup<T> extends StatelessWidget {
             showCheckmark: multiSelect,
             selected: isSelected,
             label: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
               child: Text(labelBuilder(item)),
             ),
-            onSelected: (_) => onToggle(item),
+            onSelected: (_) {
+              AppHaptics.selection();
+              onToggle(item);
+            },
           ),
         );
       }).toList(),
@@ -222,30 +229,35 @@ class _PrimaryButtonState extends State<PrimaryButton> {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed:
-          widget.isLoading || widget.onPressed == null ? null : _handleTap,
-      child: widget.isLoading
-          ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
-          : widget.icon != null
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(widget.icon, size: 20),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(widget.label)),
-                  ],
-                )
-              : Text(widget.label),
+    final tokens = SuvaTokens.of(context);
+    final isEnabled = !widget.isLoading && widget.onPressed != null;
+    return _PressScale(
+      enabled: isEnabled,
+      child: FilledButton(
+        onPressed: isEnabled ? _handleTap : null,
+        child: widget.isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : widget.icon != null
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(widget.icon, size: 20),
+                      SizedBox(width: tokens.spaceSm),
+                      Flexible(child: Text(widget.label)),
+                    ],
+                  )
+                : Text(widget.label),
+      ),
     );
   }
 }
 
-/// Secondary outlined button with 52dp minimum height and loading state.
+/// Secondary outlined button with 52dp minimum height, loading state,
+/// and subtle press feedback.
 class SecondaryButton extends StatelessWidget {
   /// Creates a [SecondaryButton].
   const SecondaryButton({
@@ -270,27 +282,73 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 52),
+    final tokens = SuvaTokens.of(context);
+    final isEnabled = !isLoading && onPressed != null;
+    return _PressScale(
+      enabled: isEnabled,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size(tokens.minTouchTarget, 52),
+        ),
+        onPressed: isLoading ? null : onPressed,
+        child: isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : icon != null
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 20),
+                      SizedBox(width: tokens.spaceSm),
+                      Flexible(child: Text(label)),
+                    ],
+                  )
+                : Text(label),
       ),
-      onPressed: isLoading ? null : onPressed,
-      child: isLoading
-          ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
-          : icon != null
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 20),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(label)),
-                  ],
-                )
-              : Text(label),
+    );
+  }
+}
+
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (!widget.enabled && value) return;
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SuvaTokens.of(context);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final targetScale =
+        (!reducedMotion && widget.enabled && _pressed) ? 0.97 : 1.0;
+
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: targetScale,
+        duration: SuvaTokens.motion(context, tokens.durationFast),
+        curve: tokens.curveStandard,
+        child: widget.child,
+      ),
     );
   }
 }

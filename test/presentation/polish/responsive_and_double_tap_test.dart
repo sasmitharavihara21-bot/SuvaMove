@@ -378,6 +378,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
         continuous: true,
       );
+      await tester.ensureVisible(find.text('Add exercise'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
 

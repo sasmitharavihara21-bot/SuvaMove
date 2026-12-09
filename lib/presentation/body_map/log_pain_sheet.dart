@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/errors/result.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/utils/validators.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_pain_slider.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -160,6 +163,7 @@ class _LogPainBottomSheetState extends ConsumerState<LogPainBottomSheet> {
     });
 
     if (typeErr != null || notesErr != null || whenErr != null) {
+      AppHaptics.warning();
       return;
     }
 
@@ -189,14 +193,14 @@ class _LogPainBottomSheetState extends ConsumerState<LogPainBottomSheet> {
     if (!mounted) return;
     result.fold(
       onSuccess: (_) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_isEdit ? 'Entry updated' : 'Entry saved'),
-          ),
+        showSuvaSuccessSnackBar(
+          context,
+          _isEdit ? 'Entry updated' : 'Entry saved',
         );
+        Navigator.of(context).pop();
       },
       onFailure: (failure) {
+        AppHaptics.warning();
         setState(() => _submitError = _extractErrorMessage(failure));
       },
     );
@@ -464,7 +468,7 @@ class _LogPainBottomSheetState extends ConsumerState<LogPainBottomSheet> {
                     color: _notesController.text.length > 300
                         ? theme.colorScheme.error
                         : theme.colorScheme.onSurfaceVariant,
-                  ),
+                  ).tabular,
                 ),
               ),
             ),

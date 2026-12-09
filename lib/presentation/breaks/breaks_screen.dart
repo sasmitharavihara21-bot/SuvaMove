@@ -4,8 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/notifications/notification_gateway.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/animated_list_item.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -59,6 +64,7 @@ class BreaksScreen extends ConsumerWidget {
     bool enabled,
     bool hadNoEnabledBefore,
   ) async {
+    AppHaptics.selection();
     final res = await ref
         .read(breakCommandProvider.notifier)
         .setEnabled(schedule.id, enabled);
@@ -70,9 +76,7 @@ class BreaksScreen extends ConsumerWidget {
         }
       },
       onFailure: (f) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(f.message)),
-        );
+        showSuvaErrorSnackBar(context, f.message);
       },
     );
   }
@@ -96,9 +100,7 @@ class BreaksScreen extends ConsumerWidget {
         );
       },
       onFailure: (f) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(f.message)),
-        );
+        showSuvaErrorSnackBar(context, f.message);
       },
     );
   }
@@ -179,6 +181,7 @@ class BreaksScreen extends ConsumerWidget {
               if (state.schedules.isEmpty)
                 EmptyState(
                   icon: Icons.notifications_active_outlined,
+                  illustration: EmptyIllustrationKind.noBreaks,
                   title: 'Plan your first break',
                   message:
                       'Set gentle reminders during work, study, or driving to stretch and reset.',
@@ -191,34 +194,37 @@ class BreaksScreen extends ConsumerWidget {
                 )
               else
                 ...state.schedules.map(
-                  (schedule) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ScheduleCard(
-                      schedule: schedule,
-                      routineName: schedule.routineId != null
-                          ? state.routineNamesById[schedule.routineId!]
-                          : null,
-                      onTap: () => showBreakScheduleForm(
-                        context,
-                        existing: schedule,
-                        onDeleted: () {
-                          showUndoSnackBar(
-                            context,
-                            message: 'Deleted "${schedule.label}"',
-                            onUndo: () => ref
-                                .read(breakCommandProvider.notifier)
-                                .restore(schedule.id),
-                          );
-                        },
+                  (schedule) => AnimatedListItem(
+                    key: ValueKey('break_anim_${schedule.id}'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _ScheduleCard(
+                        schedule: schedule,
+                        routineName: schedule.routineId != null
+                            ? state.routineNamesById[schedule.routineId!]
+                            : null,
+                        onTap: () => showBreakScheduleForm(
+                          context,
+                          existing: schedule,
+                          onDeleted: () {
+                            showUndoSnackBar(
+                              context,
+                              message: 'Deleted "${schedule.label}"',
+                              onUndo: () => ref
+                                  .read(breakCommandProvider.notifier)
+                                  .restore(schedule.id),
+                            );
+                          },
+                        ),
+                        onToggle: (enabled) => _toggleSchedule(
+                          context,
+                          ref,
+                          schedule,
+                          enabled,
+                          !hasAnyEnabled,
+                        ),
+                        onDelete: () => _deleteWithUndo(context, ref, schedule),
                       ),
-                      onToggle: (enabled) => _toggleSchedule(
-                        context,
-                        ref,
-                        schedule,
-                        enabled,
-                        !hasAnyEnabled,
-                      ),
-                      onDelete: () => _deleteWithUndo(context, ref, schedule),
                     ),
                   ),
                 ),
@@ -297,7 +303,7 @@ class _NextBreakCard extends StatelessWidget {
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                  ),
+                  ).tabular,
                 ),
                 const SizedBox(height: 6),
                 Text(

@@ -13,6 +13,7 @@ import 'package:suvamove/data/remote/auth_data_source.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
+import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/seed_provider.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
@@ -159,6 +160,7 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
       }
     });
 
+    ref.watch(hapticsEnabledProvider);
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(routerProvider);
 
