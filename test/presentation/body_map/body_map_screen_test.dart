@@ -12,6 +12,7 @@ import 'package:suvamove/core/widgets/suva_body_map/suva_body_map.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/presentation/body_map/body_map_screen.dart';
 import 'package:suvamove/presentation/body_map/log_pain_sheet.dart';
+import 'package:suvamove/presentation/body_map/widgets/zone_details_card.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
 
@@ -79,21 +80,33 @@ void main() {
 
       // Switch to Back view
       await tester.tap(find.text('Back'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Lower back, pain 8 of 10'), findsOneWidget);
 
-      // Tap inside back lowerBack (110, 158) -> opens LogPainBottomSheet
+      // Tap inside back lowerBack (110, 158) -> selects zone & shows ZoneDetailsCard,
+      // then tapping "Log" opens LogPainBottomSheet.
       final aspectFinder = find.descendant(
         of: find.byType(SuvaBodyMap),
         matching: find.byType(AspectRatio),
       );
+      await tester.ensureVisible(aspectFinder);
+      await tester.pumpAndSettle();
       final topLeft = tester.getTopLeft(aspectFinder);
       final size = tester.getSize(aspectFinder);
       await tester.tapAt(
         topLeft + Offset(110 / 220 * size.width, 158 / 342 * size.height),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(find.byType(ZoneDetailsCard), findsOneWidget);
+
+      final logBtn = find.descendant(
+        of: find.byType(ZoneDetailsCard),
+        matching: find.text('Log'),
+      );
+      await tester.ensureVisible(logBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(logBtn);
+      await tester.pumpAndSettle();
       expect(find.byType(LogPainBottomSheet), findsOneWidget);
     },
   );
@@ -134,6 +147,14 @@ void main() {
       // Emit empty data -> shows empty hint without overflow at 2.0x text scale.
       loadingCtrl.add(const {});
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Tap the body to log your first check-in'),
+        150,
+        scrollable: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+        continuous: true,
+      );
       expect(
         find.text('Tap the body to log your first check-in'),
         findsOneWidget,

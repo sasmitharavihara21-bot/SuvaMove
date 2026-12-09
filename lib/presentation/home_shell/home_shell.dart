@@ -179,6 +179,8 @@ class _FadeThroughBranchView extends StatefulWidget {
 class _FadeThroughBranchViewState extends State<_FadeThroughBranchView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacity;
 
   @override
   void initState() {
@@ -188,6 +190,11 @@ class _FadeThroughBranchViewState extends State<_FadeThroughBranchView>
       duration: SuvaTokens.standard.durationBase,
       value: 1.0,
     );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: SuvaTokens.standard.curveStandard,
+    );
+    _opacity = Tween<double>(begin: 0.72, end: 1.0).animate(_curved);
   }
 
   @override
@@ -206,21 +213,15 @@ class _FadeThroughBranchViewState extends State<_FadeThroughBranchView>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return widget.child;
-    }
-    final curved = CurvedAnimation(
-      parent: _controller,
-      curve: SuvaTokens.of(context).curveStandard,
-    );
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.72, end: 1.0).animate(curved),
+      opacity: _opacity,
       child: widget.child,
     );
   }
