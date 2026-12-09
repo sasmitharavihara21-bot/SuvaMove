@@ -750,6 +750,17 @@ class $PainEntriesTable extends PainEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _triggersJsonMeta = const VerificationMeta(
+    'triggersJson',
+  );
+  @override
+  late final GeneratedColumn<String> triggersJson = GeneratedColumn<String>(
+    'triggers_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _loggedAtMeta = const VerificationMeta(
     'loggedAt',
   );
@@ -776,6 +787,7 @@ class $PainEntriesTable extends PainEntries
     painLevel,
     painType,
     note,
+    triggersJson,
     loggedAt,
   ];
   @override
@@ -884,6 +896,15 @@ class $PainEntriesTable extends PainEntries
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('triggers_json')) {
+      context.handle(
+        _triggersJsonMeta,
+        triggersJson.isAcceptableOrUnknown(
+          data['triggers_json']!,
+          _triggersJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('logged_at')) {
       context.handle(
         _loggedAtMeta,
@@ -953,6 +974,10 @@ class $PainEntriesTable extends PainEntries
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      triggersJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}triggers_json'],
+      ),
       loggedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}logged_at'],
@@ -992,6 +1017,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
   /// Optional user notes (up to 300 characters).
   final String? note;
 
+  /// Optional JSON array of trigger tag keys (up to 3).
+  final String? triggersJson;
+
   /// Timestamp when the pain check-in occurred.
   final DateTime loggedAt;
   const PainEntry({
@@ -1008,6 +1036,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     required this.painLevel,
     required this.painType,
     this.note,
+    this.triggersJson,
     required this.loggedAt,
   });
   @override
@@ -1030,6 +1059,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || triggersJson != null) {
+      map['triggers_json'] = Variable<String>(triggersJson);
+    }
     map['logged_at'] = Variable<DateTime>(loggedAt);
     return map;
   }
@@ -1051,6 +1083,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: Value(painLevel),
       painType: Value(painType),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      triggersJson: triggersJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(triggersJson),
       loggedAt: Value(loggedAt),
     );
   }
@@ -1074,6 +1109,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: serializer.fromJson<int>(json['painLevel']),
       painType: serializer.fromJson<String>(json['painType']),
       note: serializer.fromJson<String?>(json['note']),
+      triggersJson: serializer.fromJson<String?>(json['triggersJson']),
       loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
     );
   }
@@ -1094,6 +1130,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       'painLevel': serializer.toJson<int>(painLevel),
       'painType': serializer.toJson<String>(painType),
       'note': serializer.toJson<String?>(note),
+      'triggersJson': serializer.toJson<String?>(triggersJson),
       'loggedAt': serializer.toJson<DateTime>(loggedAt),
     };
   }
@@ -1112,6 +1149,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     int? painLevel,
     String? painType,
     Value<String?> note = const Value.absent(),
+    Value<String?> triggersJson = const Value.absent(),
     DateTime? loggedAt,
   }) => PainEntry(
     id: id ?? this.id,
@@ -1127,6 +1165,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     painLevel: painLevel ?? this.painLevel,
     painType: painType ?? this.painType,
     note: note.present ? note.value : this.note,
+    triggersJson: triggersJson.present ? triggersJson.value : this.triggersJson,
     loggedAt: loggedAt ?? this.loggedAt,
   );
   PainEntry copyWithCompanion(PainEntriesCompanion data) {
@@ -1148,6 +1187,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: data.painLevel.present ? data.painLevel.value : this.painLevel,
       painType: data.painType.present ? data.painType.value : this.painType,
       note: data.note.present ? data.note.value : this.note,
+      triggersJson: data.triggersJson.present
+          ? data.triggersJson.value
+          : this.triggersJson,
       loggedAt: data.loggedAt.present ? data.loggedAt.value : this.loggedAt,
     );
   }
@@ -1168,6 +1210,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
           ..write('painLevel: $painLevel, ')
           ..write('painType: $painType, ')
           ..write('note: $note, ')
+          ..write('triggersJson: $triggersJson, ')
           ..write('loggedAt: $loggedAt')
           ..write(')'))
         .toString();
@@ -1188,6 +1231,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     painLevel,
     painType,
     note,
+    triggersJson,
     loggedAt,
   );
   @override
@@ -1207,6 +1251,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
           other.painLevel == this.painLevel &&
           other.painType == this.painType &&
           other.note == this.note &&
+          other.triggersJson == this.triggersJson &&
           other.loggedAt == this.loggedAt);
 }
 
@@ -1224,6 +1269,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
   final Value<int> painLevel;
   final Value<String> painType;
   final Value<String?> note;
+  final Value<String?> triggersJson;
   final Value<DateTime> loggedAt;
   final Value<int> rowid;
   const PainEntriesCompanion({
@@ -1240,6 +1286,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     this.painLevel = const Value.absent(),
     this.painType = const Value.absent(),
     this.note = const Value.absent(),
+    this.triggersJson = const Value.absent(),
     this.loggedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1257,6 +1304,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     required int painLevel,
     required String painType,
     this.note = const Value.absent(),
+    this.triggersJson = const Value.absent(),
     required DateTime loggedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1282,6 +1330,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     Expression<int>? painLevel,
     Expression<String>? painType,
     Expression<String>? note,
+    Expression<String>? triggersJson,
     Expression<DateTime>? loggedAt,
     Expression<int>? rowid,
   }) {
@@ -1299,6 +1348,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
       if (painLevel != null) 'pain_level': painLevel,
       if (painType != null) 'pain_type': painType,
       if (note != null) 'note': note,
+      if (triggersJson != null) 'triggers_json': triggersJson,
       if (loggedAt != null) 'logged_at': loggedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1318,6 +1368,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     Value<int>? painLevel,
     Value<String>? painType,
     Value<String?>? note,
+    Value<String?>? triggersJson,
     Value<DateTime>? loggedAt,
     Value<int>? rowid,
   }) {
@@ -1335,6 +1386,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
       painLevel: painLevel ?? this.painLevel,
       painType: painType ?? this.painType,
       note: note ?? this.note,
+      triggersJson: triggersJson ?? this.triggersJson,
       loggedAt: loggedAt ?? this.loggedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1382,6 +1434,9 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (triggersJson.present) {
+      map['triggers_json'] = Variable<String>(triggersJson.value);
+    }
     if (loggedAt.present) {
       map['logged_at'] = Variable<DateTime>(loggedAt.value);
     }
@@ -1407,6 +1462,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
           ..write('painLevel: $painLevel, ')
           ..write('painType: $painType, ')
           ..write('note: $note, ')
+          ..write('triggersJson: $triggersJson, ')
           ..write('loggedAt: $loggedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -7068,6 +7124,7 @@ typedef $$PainEntriesTableCreateCompanionBuilder =
       required int painLevel,
       required String painType,
       Value<String?> note,
+      Value<String?> triggersJson,
       required DateTime loggedAt,
       Value<int> rowid,
     });
@@ -7086,6 +7143,7 @@ typedef $$PainEntriesTableUpdateCompanionBuilder =
       Value<int> painLevel,
       Value<String> painType,
       Value<String?> note,
+      Value<String?> triggersJson,
       Value<DateTime> loggedAt,
       Value<int> rowid,
     });
@@ -7161,6 +7219,11 @@ class $$PainEntriesTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7244,6 +7307,11 @@ class $$PainEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get loggedAt => $composableBuilder(
     column: $table.loggedAt,
     builder: (column) => ColumnOrderings(column),
@@ -7302,6 +7370,11 @@ class $$PainEntriesTableAnnotationComposer
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get loggedAt =>
       $composableBuilder(column: $table.loggedAt, builder: (column) => column);
 }
@@ -7350,6 +7423,7 @@ class $$PainEntriesTableTableManager
                 Value<int> painLevel = const Value.absent(),
                 Value<String> painType = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> triggersJson = const Value.absent(),
                 Value<DateTime> loggedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PainEntriesCompanion(
@@ -7366,6 +7440,7 @@ class $$PainEntriesTableTableManager
                 painLevel: painLevel,
                 painType: painType,
                 note: note,
+                triggersJson: triggersJson,
                 loggedAt: loggedAt,
                 rowid: rowid,
               ),
@@ -7384,6 +7459,7 @@ class $$PainEntriesTableTableManager
                 required int painLevel,
                 required String painType,
                 Value<String?> note = const Value.absent(),
+                Value<String?> triggersJson = const Value.absent(),
                 required DateTime loggedAt,
                 Value<int> rowid = const Value.absent(),
               }) => PainEntriesCompanion.insert(
@@ -7400,6 +7476,7 @@ class $$PainEntriesTableTableManager
                 painLevel: painLevel,
                 painType: painType,
                 note: note,
+                triggersJson: triggersJson,
                 loggedAt: loggedAt,
                 rowid: rowid,
               ),

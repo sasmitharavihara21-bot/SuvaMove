@@ -56,8 +56,11 @@ class AppDatabase extends _$AppDatabase {
   /// Opens an ephemeral in-memory database for unit and widget tests.
   AppDatabase.inMemory() : super(NativeDatabase.memory());
 
+  /// Opens a database with a custom [QueryExecutor] (used for migration tests).
+  AppDatabase.forTesting(super.e);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,8 +68,9 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          // Future schema migrations go here:
-          // if (from < 2) { await m.addColumn(...); }
+          if (from < 2) {
+            await m.addColumn(painEntries, painEntries.triggersJson);
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON');

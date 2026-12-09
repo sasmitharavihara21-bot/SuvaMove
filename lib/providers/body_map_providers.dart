@@ -388,6 +388,7 @@ class PainHistoryFilterState {
   const PainHistoryFilterState({
     this.searchQuery = '',
     this.bodyArea,
+    this.triggerTag,
     this.dateFilter = PainHistoryDateFilter.all,
     this.customRange,
     this.sort = PainHistorySort.newest,
@@ -398,6 +399,9 @@ class PainHistoryFilterState {
 
   /// Selected body area key, or `null` for all areas.
   final String? bodyArea;
+
+  /// Selected [PainTrigger.key], or `null` for all tags.
+  final String? triggerTag;
 
   /// Active date preset.
   final PainHistoryDateFilter dateFilter;
@@ -412,6 +416,7 @@ class PainHistoryFilterState {
   bool get hasActiveFilters =>
       searchQuery.trim().isNotEmpty ||
       bodyArea != null ||
+      triggerTag != null ||
       dateFilter != PainHistoryDateFilter.all;
 
   /// Returns a copy with updated fields.
@@ -419,6 +424,8 @@ class PainHistoryFilterState {
     String? searchQuery,
     String? bodyArea,
     bool clearArea = false,
+    String? triggerTag,
+    bool clearTrigger = false,
     PainHistoryDateFilter? dateFilter,
     DateTimeRange? customRange,
     bool clearCustomRange = false,
@@ -427,6 +434,7 @@ class PainHistoryFilterState {
     return PainHistoryFilterState(
       searchQuery: searchQuery ?? this.searchQuery,
       bodyArea: clearArea ? null : (bodyArea ?? this.bodyArea),
+      triggerTag: clearTrigger ? null : (triggerTag ?? this.triggerTag),
       dateFilter: dateFilter ?? this.dateFilter,
       customRange:
           clearCustomRange ? null : (customRange ?? this.customRange),
@@ -435,7 +443,7 @@ class PainHistoryFilterState {
   }
 }
 
-/// ViewModel managing Pain History search, area/date filters, and sort order.
+/// ViewModel managing Pain History search, area/date/tag filters, and sort order.
 class PainHistoryFilterNotifier extends Notifier<PainHistoryFilterState> {
   @override
   PainHistoryFilterState build() => const PainHistoryFilterState();
@@ -448,6 +456,11 @@ class PainHistoryFilterNotifier extends Notifier<PainHistoryFilterState> {
   /// Sets the body area filter (`null` clears it).
   void setBodyArea(String? area) {
     state = state.copyWith(bodyArea: area, clearArea: area == null);
+  }
+
+  /// Sets the trigger tag filter (`null` clears it).
+  void setTriggerTag(String? tag) {
+    state = state.copyWith(triggerTag: tag, clearTrigger: tag == null);
   }
 
   /// Sets the date filter preset.
@@ -495,6 +508,13 @@ final filteredPainHistoryProvider = Provider<AsyncValue<List<PainEntry>>>((ref) 
     final filtered = entries.where((entry) {
       if (filter.bodyArea != null && entry.bodyArea != filter.bodyArea) {
         return false;
+      }
+
+      if (filter.triggerTag != null) {
+        final tags = PainTrigger.decodeJsonList(entry.triggersJson);
+        if (!tags.contains(filter.triggerTag)) {
+          return false;
+        }
       }
 
       if (query.isNotEmpty) {

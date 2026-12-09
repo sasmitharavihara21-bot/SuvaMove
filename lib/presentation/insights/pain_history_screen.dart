@@ -212,7 +212,7 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
                 for (final d in PainHistoryDateFilter.values) ...[
@@ -228,6 +228,32 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
                             .setDateFilter(d);
                       }
                     },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('All tags'),
+                  selected: filter.triggerTag == null,
+                  onSelected: (_) => ref
+                      .read(painHistoryFilterProvider.notifier)
+                      .setTriggerTag(null),
+                ),
+                const SizedBox(width: 8),
+                for (final tag in PainTrigger.values) ...[
+                  ChoiceChip(
+                    label: Text(tag.label),
+                    selected: filter.triggerTag == tag.key,
+                    onSelected: (_) => ref
+                        .read(painHistoryFilterProvider.notifier)
+                        .setTriggerTag(tag.key),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -441,6 +467,38 @@ class _PainHistoryTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    if (PainTrigger.decodeJsonList(entry.triggersJson)
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: PainTrigger.decodeJsonList(entry.triggersJson)
+                            .map((key) => PainTrigger.tryParse(key))
+                            .whereType<PainTrigger>()
+                            .map(
+                              (trigger) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  trigger.label,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
                     ],
                   ],

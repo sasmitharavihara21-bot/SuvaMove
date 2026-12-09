@@ -4,6 +4,7 @@ import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/tables/sync_columns.dart';
 import 'package:suvamove/data/remote/firestore_rest_client.dart';
 import 'package:suvamove/data/remote/remote_collection.dart';
+import 'package:suvamove/domain/models/body_enums.dart';
 
 /// Typed Firestore remote source for `pain_entries`.
 class PainEntryRemoteSource {
@@ -35,12 +36,26 @@ class PainEntryRemoteSource {
       'painLevel': row.painLevel,
       'painType': row.painType,
       'note': row.note,
+      'triggers': PainTrigger.decodeJsonList(row.triggersJson),
       'loggedAt': row.loggedAt.toUtc(),
     };
   }
 
   /// Converts a decoded Firestore document into a [PainEntry] row.
   static PainEntry fromRemote(String docId, Map<String, dynamic> map) {
+    final rawTriggers = map['triggers'];
+    final parsedTriggers = <String>[];
+    if (rawTriggers is List) {
+      for (final item in rawTriggers) {
+        if (item is! String) continue;
+        final trigger = PainTrigger.tryParse(item);
+        if (trigger != null && !parsedTriggers.contains(trigger.key)) {
+          parsedTriggers.add(trigger.key);
+          if (parsedTriggers.length >= PainTrigger.maxPerEntry) break;
+        }
+      }
+    }
+
     return PainEntry(
       id: (map['id'] as String?) ?? docId,
       userId: map['userId'] as String,
@@ -55,6 +70,7 @@ class PainEntryRemoteSource {
       painLevel: map['painLevel'] as int,
       painType: map['painType'] as String,
       note: map['note'] as String?,
+      triggersJson: PainTrigger.encodeJsonList(parsedTriggers),
       loggedAt: (map['loggedAt'] as DateTime).toUtc(),
     );
   }
