@@ -188,10 +188,18 @@ class RoutineRepository {
     });
   }
 
-  /// Watches a single routine with its ordered items and exercise details.
+  /// Watches a single routine with its ordered items and exercise details,
+  /// scoped to presets and the currently signed-in user.
   Stream<RoutineDetail?> watchById(String routineId) {
+    final uid = _uid();
     final routineQuery = db.select(db.routines)
-      ..where((t) => t.id.equals(routineId) & t.isDeleted.equals(false));
+      ..where((t) {
+        final ownerScope = uid != null
+            ? (t.userId.equals(uid) |
+                t.userId.equals(SeedService.presetUserId))
+            : t.userId.equals(SeedService.presetUserId);
+        return t.id.equals(routineId) & t.isDeleted.equals(false) & ownerScope;
+      });
 
     return routineQuery.watchSingleOrNull().asyncMap((routine) async {
       if (routine == null) return null;

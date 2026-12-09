@@ -146,6 +146,24 @@ final class ServerFailure extends AppFailure {
   int get hashCode => Object.hash(statusCode, message);
 }
 
+/// Failure indicating Firebase requires recent authentication for a sensitive
+/// operation such as permanently deleting an account.
+final class RequiresRecentLoginFailure extends AppFailure {
+  /// Creates a [RequiresRecentLoginFailure].
+  const RequiresRecentLoginFailure({
+    super.message =
+        'For your security, please enter your password to confirm account deletion.',
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RequiresRecentLoginFailure && other.message == message);
+
+  @override
+  int get hashCode => message.hashCode;
+}
+
 /// Fallback failure for unexpected errors that do not match a specific type.
 final class UnknownFailure extends AppFailure {
   /// Creates an [UnknownFailure].

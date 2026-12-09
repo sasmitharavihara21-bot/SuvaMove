@@ -72,6 +72,25 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// Permanently removes all local rows owned by [userId] while preserving
+  /// seeded exercises and preset routines.
+  Future<void> deleteAllForUser(String userId) {
+    return transaction(() async {
+      await (delete(routineItems)..where((t) => t.userId.equals(userId))).go();
+      await (delete(routines)
+            ..where(
+              (t) => t.userId.equals(userId) & t.isPreset.equals(false),
+            ))
+          .go();
+      await (delete(painEntries)..where((t) => t.userId.equals(userId))).go();
+      await (delete(breakSchedules)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (delete(sessionLogs)..where((t) => t.userId.equals(userId))).go();
+      await (delete(favourites)..where((t) => t.userId.equals(userId))).go();
+      await (delete(userProfiles)..where((t) => t.uid.equals(userId))).go();
+    });
+  }
 }
 
 LazyDatabase _openConnection() {

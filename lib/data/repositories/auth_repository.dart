@@ -146,6 +146,38 @@ class AuthRepository {
     }
   }
 
+  /// Re-authenticates the signed-in user with [password].
+  Future<Result<void>> reauthenticate(String password) async {
+    final user = authDataSource.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      return const Failure(UnauthorizedFailure());
+    }
+    final passErr = Validators.requiredField(password, fieldName: 'Password');
+    if (passErr != null) {
+      return Failure(ValidationFailure(fieldErrors: {'password': passErr}));
+    }
+    try {
+      await authDataSource.reauthenticate(
+        email: email,
+        password: password,
+      );
+      return const Success(null);
+    } catch (error, stackTrace) {
+      return Failure(ErrorMapper.map(error, stackTrace));
+    }
+  }
+
+  /// Permanently deletes the current Firebase Auth user record.
+  Future<Result<void>> deleteFirebaseAccount() async {
+    try {
+      await authDataSource.deleteAccount();
+      return const Success(null);
+    } catch (error, stackTrace) {
+      return Failure(ErrorMapper.map(error, stackTrace));
+    }
+  }
+
   /// Sends a password reset email after validating [email].
   Future<Result<void>> sendPasswordReset(String email) async {
     final emailErr = Validators.email(email);

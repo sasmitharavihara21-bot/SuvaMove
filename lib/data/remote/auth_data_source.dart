@@ -61,6 +61,12 @@ abstract interface class AuthDataSource {
   /// Permanently deletes the current Firebase Auth account.
   Future<void> deleteAccount();
 
+  /// Re-authenticates the current user with [email] and [password].
+  Future<void> reauthenticate({
+    required String email,
+    required String password,
+  });
+
   /// Returns a Firebase ID token for authenticating Firestore REST requests.
   Future<String?> getIdToken({bool forceRefresh = false});
 }
@@ -136,6 +142,25 @@ class FirebaseAuthDataSource implements AuthDataSource {
     if (user != null) {
       await user.delete();
     }
+  }
+
+  @override
+  Future<void> reauthenticate({
+    required String email,
+    required String password,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'No signed-in user to re-authenticate.',
+      );
+    }
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: password,
+    );
+    await user.reauthenticateWithCredential(credential);
   }
 
   @override

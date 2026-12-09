@@ -121,6 +121,8 @@ abstract final class ErrorMapper {
           fieldErrors: {'email': 'Please enter a valid email address.'},
           message: 'Please enter a valid email address.',
         );
+      case 'requires-recent-login':
+        return const RequiresRecentLoginFailure();
       default:
         return UnknownFailure(
           message: error.message ?? 'Authentication failed. Please try again.',

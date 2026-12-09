@@ -10,7 +10,6 @@ import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/domain/services/safety_service.dart';
-import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/body_map_providers.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
@@ -118,21 +117,6 @@ class BodyMapScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ),
-                    // TODO(prompt-15): Move Logout to ProfileScreen.
-                    PopupMenuButton<String>(
-                      tooltip: 'More options',
-                      onSelected: (value) {
-                        if (value == 'logout') {
-                          ref.read(authViewModelProvider.notifier).logout();
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem<String>(
-                          value: 'logout',
-                          child: Text('Log out'),
-                        ),
-                      ],
                     ),
                   ],
                 ),
