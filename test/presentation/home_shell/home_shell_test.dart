@@ -19,6 +19,7 @@ import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
 import 'package:suvamove/providers/database_provider.dart';
 import 'package:suvamove/providers/feature_providers.dart';
+import 'package:suvamove/providers/insights_providers.dart';
 import 'package:suvamove/providers/routine_library_providers.dart';
 import 'package:suvamove/providers/seed_provider.dart';
 import 'package:suvamove/providers/sync_providers.dart';
@@ -90,6 +91,8 @@ void main() {
           syncStatusProvider
               .overrideWith((ref) => Stream.value(const SyncStatus.synced(null))),
           painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          insightsPainEntriesProvider
+              .overrideWith((ref) => Stream.value(const [])),
           latestPainPerAreaProvider.overrideWith((ref) => Stream.value(const {})),
           routineLibraryProvider.overrideWith((ref) => Stream.value(const [])),
           routineSummariesProvider.overrideWith((ref) => Stream.value(const [])),
