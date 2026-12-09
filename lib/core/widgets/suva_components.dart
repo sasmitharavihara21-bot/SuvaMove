@@ -171,8 +171,9 @@ class SuvaTextField extends StatelessWidget {
   }
 }
 
-/// Primary coral filled button with 52dp minimum height and loading state.
-class PrimaryButton extends StatelessWidget {
+/// Primary coral filled button with 52dp minimum height, loading state,
+/// and same-frame rapid double-tap guard.
+class PrimaryButton extends StatefulWidget {
   /// Creates a [PrimaryButton].
   const PrimaryButton({
     required this.label,
@@ -195,25 +196,51 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
 
   @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  bool _tapLocked = false;
+
+  @override
+  void didUpdateWidget(covariant PrimaryButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.label != widget.label ||
+        oldWidget.isLoading != widget.isLoading) {
+      _tapLocked = false;
+    }
+  }
+
+  void _handleTap() {
+    if (_tapLocked || widget.isLoading || widget.onPressed == null) return;
+    _tapLocked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tapLocked = false;
+    });
+    widget.onPressed!();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return FilledButton(
-      onPressed: isLoading ? null : onPressed,
-      child: isLoading
+      onPressed:
+          widget.isLoading || widget.onPressed == null ? null : _handleTap,
+      child: widget.isLoading
           ? const SizedBox(
               width: 22,
               height: 22,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             )
-          : icon != null
+          : widget.icon != null
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 20),
+                    Icon(widget.icon, size: 20),
                     const SizedBox(width: 8),
-                    Flexible(child: Text(label)),
+                    Flexible(child: Text(widget.label)),
                   ],
                 )
-              : Text(label),
+              : Text(widget.label),
     );
   }
 }

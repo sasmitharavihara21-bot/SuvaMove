@@ -55,6 +55,15 @@ final pendingCountProvider = StreamProvider<int>((ref) {
   return ref.watch(syncServiceProvider).watchPendingCount(user.uid);
 });
 
+/// Streams the count of local `failed` sync rows for the signed-in user.
+final failedCountProvider = StreamProvider<int>((ref) {
+  final user = ref.watch(authStateProvider).asData?.value;
+  if (user == null) {
+    return Stream<int>.value(0);
+  }
+  return ref.watch(syncServiceProvider).watchFailedCount(user.uid);
+});
+
 /// Streams the most recent sync timestamp across all collections.
 final lastSyncedAtProvider = StreamProvider<DateTime?>((ref) {
   final db = ref.watch(appDatabaseProvider);

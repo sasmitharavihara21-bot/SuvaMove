@@ -40,6 +40,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
   bool _controllersSeeded = false;
+  bool _savingInFlight = false;
 
   String get _providerKey =>
       (widget.routineId != null && widget.routineId!.isNotEmpty)
@@ -148,22 +149,32 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
   }
 
   Future<void> _save() async {
-    final res = await ref
-        .read(routineBuilderProvider(_providerKey).notifier)
-        .save();
-    if (!mounted) return;
-    res.fold(
-      onSuccess: (savedId) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Routine saved')));
-        if (_isEdit) {
-          if (context.canPop()) context.pop();
-        } else {
-          context.pushReplacement('/routine/$savedId');
-        }
-      },
-      onFailure: (_) {},
-    );
+    if (_savingInFlight) return;
+    setState(() => _savingInFlight = true);
+    var navigated = false;
+    try {
+      final res = await ref
+          .read(routineBuilderProvider(_providerKey).notifier)
+          .save();
+      if (!mounted) return;
+      res.fold(
+        onSuccess: (savedId) {
+          navigated = true;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Routine saved')));
+          if (_isEdit) {
+            if (context.canPop()) context.pop();
+          } else {
+            context.pushReplacement('/routine/$savedId');
+          }
+        },
+        onFailure: (_) {},
+      );
+    } finally {
+      if (mounted && !navigated) {
+        setState(() => _savingInFlight = false);
+      }
+    }
   }
 
   Future<void> _confirmAndDelete() async {

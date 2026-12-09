@@ -125,6 +125,7 @@ void main() {
             .overrideWith((_) => Stream.value(const SyncStatus.synced(null))),
         lastSyncedAtProvider.overrideWith((_) => Stream.value(now)),
         pendingCountProvider.overrideWith((_) => Stream.value(2)),
+        failedCountProvider.overrideWith((_) => Stream.value(0)),
         notificationGatewayProvider.overrideWithValue(gateway),
         breakReminderServiceProvider.overrideWithValue(reminderService),
       ],
@@ -230,6 +231,9 @@ void main() {
     expect(find.text('Illustration credits'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets(
@@ -300,6 +304,7 @@ void main() {
               .overrideWith((_) => Stream.value(const SyncStatus.offline())),
           lastSyncedAtProvider.overrideWith((_) => Stream.value(null)),
           pendingCountProvider.overrideWith((_) => Stream.value(2)),
+          failedCountProvider.overrideWith((_) => Stream.value(0)),
           notificationGatewayProvider.overrideWithValue(gateway),
           breakReminderServiceProvider.overrideWithValue(reminderService),
           logoutPolicyProvider.overrideWithValue(fakeLogoutPolicy),

@@ -65,6 +65,7 @@ class SuvaSyncChip extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
+      liveRegion: true,
       label: 'Sync status: $label',
       child: Material(
         color: bg,

@@ -175,6 +175,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SyncStatus.synced(null);
     final lastSyncedAt = ref.watch(lastSyncedAtProvider).asData?.value;
     final pendingCount = ref.watch(pendingCountProvider).asData?.value ?? 0;
+    final failedCount = ref.watch(failedCountProvider).asData?.value ?? 0;
     final permissionStatus =
         ref.watch(notificationPermissionProvider).asData?.value ??
             NotificationPermissionStatus.unknown;
@@ -473,6 +474,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   'Pending local changes: $pendingCount',
                   style: theme.textTheme.bodyMedium,
                 ),
+                if (failedCount > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Failed sync items: $failedCount',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   'Your data is saved on this phone and synced when you are online.',
@@ -480,7 +491,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 const SizedBox(height: 14),
                 SecondaryButton(
-                  label: 'Sync now',
+                  label: failedCount > 0
+                      ? 'Retry failed ($failedCount)'
+                      : 'Sync now',
                   icon: Icons.sync,
                   isLoading: _syncingNow,
                   onPressed: _syncingNow ? null : _handleSyncNow,

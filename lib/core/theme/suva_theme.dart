@@ -77,8 +77,8 @@ abstract final class SuvaTheme {
   /// Primary text and header navy colour.
   static const Color navy = Color(0xFF1F2A44);
 
-  /// Primary action coral colour.
-  static const Color coral = Color(0xFFC94330);
+  /// Primary action coral colour (>= 4.5:1 contrast on both sand and white).
+  static const Color coral = Color(0xFFC23D2A);
 
   /// Warm sand background colour.
   static const Color sand = Color(0xFFF7F3EE);

@@ -848,6 +848,105 @@ class SyncService {
     return controller.stream;
   }
 
+  /// Counts rows marked `failed` for [uid] across all synced tables.
+  Future<int> countFailed(String uid) async {
+    final failed = local_sync.SyncStatus.failed.value;
+    final profiles = await (db.select(db.userProfiles)
+          ..where((t) => t.uid.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    final routines = await (db.select(db.routines)
+          ..where(
+            (t) =>
+                t.userId.equals(uid) &
+                t.isPreset.equals(false) &
+                t.syncStatus.equals(failed),
+          ))
+        .get();
+    final items = await (db.select(db.routineItems)
+          ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    final breaks = await (db.select(db.breakSchedules)
+          ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    final pain = await (db.select(db.painEntries)
+          ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    final sessions = await (db.select(db.sessionLogs)
+          ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    final favs = await (db.select(db.favourites)
+          ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+        .get();
+    return profiles.length +
+        routines.length +
+        items.length +
+        breaks.length +
+        pain.length +
+        sessions.length +
+        favs.length;
+  }
+
+  /// Watches total `failed` rows across all synced tables for [uid].
+  Stream<int> watchFailedCount(String uid) {
+    final controller = StreamController<int>.broadcast();
+    final subs = <StreamSubscription<dynamic>>[];
+
+    Future<void> emitCount() async {
+      if (!controller.isClosed) {
+        controller.add(await countFailed(uid));
+      }
+    }
+
+    controller.onListen = () {
+      emitCount();
+      final failed = local_sync.SyncStatus.failed.value;
+      subs.addAll([
+        (db.select(db.userProfiles)
+              ..where((t) => t.uid.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.routines)
+              ..where(
+                (t) =>
+                    t.userId.equals(uid) &
+                    t.isPreset.equals(false) &
+                    t.syncStatus.equals(failed),
+              ))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.routineItems)
+              ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.breakSchedules)
+              ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.painEntries)
+              ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.sessionLogs)
+              ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+        (db.select(db.favourites)
+              ..where((t) => t.userId.equals(uid) & t.syncStatus.equals(failed)))
+            .watch()
+            .listen((_) => emitCount()),
+      ]);
+    };
+
+    controller.onCancel = () async {
+      for (final sub in subs) {
+        await sub.cancel();
+      }
+      subs.clear();
+    };
+
+    return controller.stream;
+  }
+
   Stream<void> _watchPendingWrites(String uid) {
     return watchPendingCount(uid).where((count) => count > 0).map((_) {});
   }
