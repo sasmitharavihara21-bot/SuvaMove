@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/core/services/haptics.dart';
+import 'package:suvamove/core/services/tts_service.dart';
 import 'package:suvamove/domain/models/domain_records.dart';
 import 'package:suvamove/domain/models/session_plan.dart';
 import 'package:suvamove/domain/services/routine_discovery_service.dart';
@@ -12,6 +13,7 @@ import 'package:suvamove/domain/services/session_machine.dart';
 import 'package:suvamove/domain/services/session_plan_builder.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
+import 'package:suvamove/providers/voice_guidance_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Abstraction over periodic session ticks so tests run deterministically
@@ -130,6 +132,7 @@ class SessionUiState {
     this.isSaved = false,
     this.saveError,
     this.notFound = false,
+    this.voiceUnavailableHint = false,
   });
 
   /// Underlying pure [SessionMachineState].
@@ -150,6 +153,9 @@ class SessionUiState {
   /// `true` when the requested routine ID does not exist.
   final bool notFound;
 
+  /// `true` when TTS failed or no engine was available on this device.
+  final bool voiceUnavailableHint;
+
   /// Returns a copy with updated fields.
   SessionUiState copyWith({
     SessionMachineState? machine,
@@ -159,6 +165,7 @@ class SessionUiState {
     AppFailure? saveError,
     bool clearSaveError = false,
     bool? notFound,
+    bool? voiceUnavailableHint,
   }) {
     return SessionUiState(
       machine: machine ?? this.machine,
@@ -167,6 +174,7 @@ class SessionUiState {
       isSaved: isSaved ?? this.isSaved,
       saveError: clearSaveError ? null : (saveError ?? this.saveError),
       notFound: notFound ?? this.notFound,
+      voiceUnavailableHint: voiceUnavailableHint ?? this.voiceUnavailableHint,
     );
   }
 }
@@ -186,19 +194,24 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   SessionTicker? _ticker;
   late WakelockService _wakelock;
   late HapticsService _haptics;
+  late TtsService _tts;
+  int? _lastSpokenCountdownSecond;
   bool _disposed = false;
 
   @override
   Future<SessionUiState> build() async {
     _disposed = false;
+    _lastSpokenCountdownSecond = null;
     _wakelock = ref.read(wakelockServiceProvider);
     _haptics = ref.read(hapticsServiceProvider);
+    _tts = ref.read(ttsServiceProvider);
     _ticker = ref.read(sessionTickerFactoryProvider)();
 
     ref.onDispose(() {
       _disposed = true;
       _ticker?.dispose();
       _wakelock.disable();
+      _tts.stop();
     });
 
     final scaleIndex = planId.indexOf('?scale=');
@@ -225,6 +238,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
               illustrationKey: e.illustrationKey,
               safetyNote: e.safetyNote,
               durationSeconds: e.durationSeconds,
+              sidesMode: e.sidesMode,
             ),
           )
           .toList();
@@ -263,6 +277,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
                   itemWithEx.item.durationSeconds,
                   durationScale,
                 ),
+          sidesMode: ex?.sidesMode ?? 'both',
         );
       }).toList();
 
@@ -340,12 +355,31 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     );
   }
 
+  Future<void> _speakIfEnabled(String text) async {
+    if (_disposed) return;
+    if (!ref.read(voiceGuidanceEnabledProvider)) return;
+    final ok = await _tts.speak(text);
+    if (!ok && !_disposed) {
+      final current = state.asData?.value;
+      if (current != null && !current.voiceUnavailableHint) {
+        state = AsyncData(current.copyWith(voiceUnavailableHint: true));
+      }
+    }
+  }
+
+  void _speakStepStart(SessionStep step) {
+    final first = step.firstInstruction;
+    final phrase = first.isEmpty ? step.name : '${step.name}. $first';
+    _speakIfEnabled(phrase);
+  }
+
   /// Begins the guided session, enables wakelock, starts ticker, and creates
   /// the initial [SessionLog].
   Future<void> begin(int painBefore) async {
     final current = state.asData?.value;
     if (current == null || current.notFound) return;
 
+    _lastSpokenCountdownSecond = null;
     final nextMachine = _machine.begin(current.machine, painBefore);
     state = AsyncData(
       current.copyWith(machine: nextMachine, clearSaveError: true),
@@ -353,6 +387,10 @@ class SessionController extends AsyncNotifier<SessionUiState> {
 
     await _wakelock.enable();
     _ticker?.start(_onTick);
+    if (nextMachine.currentStep != null &&
+        nextMachine.phase == SessionPhase.running) {
+      _speakStepStart(nextMachine.currentStep!);
+    }
 
     if (current.sessionId == null) {
       final res = await ref.read(sessionRepositoryProvider).startSession(
@@ -388,7 +426,39 @@ class SessionController extends AsyncNotifier<SessionUiState> {
 
     if (next.currentStepIndex != prev.currentStepIndex &&
         next.phase == SessionPhase.running) {
+      _lastSpokenCountdownSecond = null;
       _haptics.exerciseChanged();
+      final step = next.currentStep;
+      if (step != null) {
+        final isSideSwitch = step.sideLabel == 'Right side' &&
+            prev.currentStep?.exerciseId == step.exerciseId;
+        if (isSideSwitch) {
+          _speakIfEnabled('Switch sides');
+        } else {
+          _speakStepStart(step);
+        }
+      }
+    }
+
+    if (next.phase == SessionPhase.resting &&
+        prev.phase != SessionPhase.resting) {
+      _lastSpokenCountdownSecond = null;
+      final upcoming = next.nextStep;
+      _speakIfEnabled(
+        upcoming == null ? 'Rest' : 'Rest. Next: ${upcoming.name}',
+      );
+    }
+
+    if (next.phase == SessionPhase.running) {
+      final secs = next.remainingSeconds;
+      if (secs >= 1 &&
+          secs <= 3 &&
+          secs != _lastSpokenCountdownSecond &&
+          ref.read(voiceCountdownEnabledProvider)) {
+        _lastSpokenCountdownSecond = secs;
+        const words = {3: 'Three', 2: 'Two', 1: 'One'};
+        _speakIfEnabled(words[secs]!);
+      }
     }
 
     if (next.phase == SessionPhase.completed &&
@@ -396,6 +466,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
       _ticker?.stop();
       _wakelock.disable();
       _haptics.sessionCompleted();
+      _speakIfEnabled('Well done');
     }
   }
 
@@ -404,6 +475,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     final current = state.asData?.value;
     if (current == null) return;
     _ticker?.stop();
+    _tts.stop();
     state = AsyncData(
       current.copyWith(machine: _machine.pause(current.machine)),
     );
@@ -434,14 +506,65 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   void skipNext() {
     final current = state.asData?.value;
     if (current == null) return;
+    _tts.stop();
+    _lastSpokenCountdownSecond = null;
     final next = _machine.skipNext(current.machine);
     state = AsyncData(current.copyWith(machine: next));
     if (next.phase == SessionPhase.completed) {
       _ticker?.stop();
       _wakelock.disable();
       _haptics.sessionCompleted();
+      _speakIfEnabled('Well done');
     } else {
       _haptics.exerciseChanged();
+    }
+  }
+
+  /// Skips the current step due to pain/discomfort, recording its exercise ID.
+  void skipPainful() {
+    final current = state.asData?.value;
+    if (current == null) return;
+    _tts.stop();
+    _lastSpokenCountdownSecond = null;
+    final next = _machine.skipPainful(current.machine);
+    state = AsyncData(current.copyWith(machine: next));
+    if (next.phase == SessionPhase.completed) {
+      _ticker?.stop();
+      _wakelock.disable();
+      _haptics.sessionCompleted();
+      _speakIfEnabled('Well done');
+    } else {
+      _haptics.exerciseChanged();
+    }
+  }
+
+  /// Extends the completed session by 1 minute using the current plan's steps
+  /// without creating a new `SessionLog`.
+  Future<void> addOneMinute() async {
+    final current = state.asData?.value;
+    if (current == null) return;
+    final extra = _planBuilder.buildOneMinuteExtension(current.machine.plan);
+    if (extra.isEmpty) return;
+
+    _lastSpokenCountdownSecond = null;
+    final nextMachine = _machine.extendByOneMinute(current.machine, extra);
+    state = AsyncData(
+      current.copyWith(
+        machine: nextMachine,
+        isSaved: false,
+        clearSaveError: true,
+      ),
+    );
+    await _wakelock.enable();
+    _ticker?.start(_onTick);
+    _speakStepStart(extra.first);
+
+    final logId = current.sessionId;
+    if (logId != null) {
+      await ref.read(sessionRepositoryProvider).extendSession(
+            sessionId: logId,
+            exercisesTotal: nextMachine.plan.steps.length,
+          );
     }
   }
 
@@ -449,6 +572,8 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   void previous() {
     final current = state.asData?.value;
     if (current == null) return;
+    _tts.stop();
+    _lastSpokenCountdownSecond = null;
     final next = _machine.previous(current.machine);
     state = AsyncData(current.copyWith(machine: next));
   }
@@ -458,6 +583,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     final current = state.asData?.value;
     if (current == null) return;
     _ticker?.stop();
+    _tts.stop();
     await _wakelock.disable();
     if (_disposed) return;
     state = AsyncData(
@@ -520,6 +646,8 @@ class SessionController extends AsyncNotifier<SessionUiState> {
             sessionId: sessionId,
             painAfter: effectivePainAfter,
             exercisesCompleted: current.machine.completedSteps,
+            exercisesTotal: current.machine.plan.steps.length,
+            skippedExerciseIds: current.machine.skippedExerciseIds,
           )
         : await repo.cancelSession(
             sessionId: sessionId,

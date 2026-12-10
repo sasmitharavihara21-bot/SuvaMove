@@ -30,6 +30,10 @@ class ExercisesTable extends Table {
   /// Seed content version for idempotent upgrades.
   IntColumn get contentVersion => integer()();
 
+  /// Symmetry mode (`both`, `oneSideTwice`, or `alternate`).
+  TextColumn get sidesMode =>
+      text().withDefault(const Constant('both'))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 

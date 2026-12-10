@@ -26,7 +26,8 @@
     "durationSeconds": 40,
     "difficulty": "beginner",
     "illustrationKey": "neck_side_tilt",
-    "safetyNote": "Avoid pulling on your head. Stop if you feel sharp pain or tingling."
+    "safetyNote": "Avoid pulling on your head. Stop if you feel sharp pain or tingling.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "neck_gentle_turn",
@@ -40,7 +41,8 @@
     "durationSeconds": 40,
     "difficulty": "gentle",
     "illustrationKey": "neck_gentle_turn",
-    "safetyNote": "Move slowly without forcing the end range. Stop if you feel sharp pain."
+    "safetyNote": "Move slowly without forcing the end range. Stop if you feel sharp pain.",
+    "sidesMode": "alternate"
   },
   {
     "id": "neck_shoulder_blade_squeeze",
@@ -278,7 +280,8 @@
     "durationSeconds": 45,
     "difficulty": "beginner",
     "illustrationKey": "wrists_flexor_stretch",
-    "safetyNote": "Stretch only until a mild pull is felt. Stop if you feel sharp pain or numbness."
+    "safetyNote": "Stretch only until a mild pull is felt. Stop if you feel sharp pain or numbness.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "wrists_extensor_stretch",
@@ -292,7 +295,8 @@
     "durationSeconds": 45,
     "difficulty": "beginner",
     "illustrationKey": "wrists_extensor_stretch",
-    "safetyNote": "Keep your elbow softly extended without locking. Stop if sharp pain occurs."
+    "safetyNote": "Keep your elbow softly extended without locking. Stop if sharp pain occurs.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "wrists_prayer_press",
@@ -334,7 +338,8 @@
     "durationSeconds": 45,
     "difficulty": "beginner",
     "illustrationKey": "legs_calf_stretch",
-    "safetyNote": "Keep your back knee comfortable and avoid bouncing. Stop if sharp pain occurs."
+    "safetyNote": "Keep your back knee comfortable and avoid bouncing. Stop if sharp pain occurs.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "legs_hamstring_hinge",
@@ -348,7 +353,8 @@
     "durationSeconds": 45,
     "difficulty": "gentle",
     "illustrationKey": "legs_hamstring_hinge",
-    "safetyNote": "Avoid rounding your lower back. Stop if you feel sharp pain behind the knee."
+    "safetyNote": "Avoid rounding your lower back. Stop if you feel sharp pain behind the knee.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "legs_quad_stretch",
@@ -362,7 +368,8 @@
     "durationSeconds": 45,
     "difficulty": "moderate",
     "illustrationKey": "legs_quad_stretch",
-    "safetyNote": "Use a chair for balance and avoid arching your back. Stop if knee pain occurs."
+    "safetyNote": "Use a chair for balance and avoid arching your back. Stop if knee pain occurs.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "legs_figure_four",
@@ -376,7 +383,8 @@
     "durationSeconds": 45,
     "difficulty": "gentle",
     "illustrationKey": "legs_figure_four",
-    "safetyNote": "Avoid pressing down on your knee. Stop if you feel sharp hip or knee pain."
+    "safetyNote": "Avoid pressing down on your knee. Stop if you feel sharp hip or knee pain.",
+    "sidesMode": "oneSideTwice"
   },
   {
     "id": "legs_ankle_circles",

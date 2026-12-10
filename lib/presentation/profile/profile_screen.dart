@@ -22,6 +22,7 @@ import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/profile_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
+import 'package:suvamove/providers/voice_guidance_provider.dart';
 
 /// Profile and Settings screen (`/profile`).
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -178,6 +179,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ref.watch(userProfileProvider).asData?.value;
     final themeMode = ref.watch(themeModeProvider);
     final hapticsEnabled = ref.watch(hapticsEnabledProvider);
+    final voiceGuidanceEnabled = ref.watch(voiceGuidanceEnabledProvider);
+    final voiceCountdownEnabled = ref.watch(voiceCountdownEnabledProvider);
     final themePref = themeModeToPrefString(themeMode);
     final syncStatus = ref.watch(syncStatusProvider).asData?.value ??
         const SyncStatus.synced(null);
@@ -421,6 +424,60 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Voice guidance',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Voice guidance',
+                      toggled: voiceGuidanceEnabled,
+                      child: SizedBox(
+                        height: tokens.minTouchTarget,
+                        child: Switch(
+                          value: voiceGuidanceEnabled,
+                          onChanged: (enabled) => ref
+                              .read(voiceGuidanceEnabledProvider.notifier)
+                              .setEnabled(enabled),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (voiceGuidanceEnabled) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '3-2-1 countdown voice',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        label: '3-2-1 countdown voice',
+                        toggled: voiceCountdownEnabled,
+                        child: SizedBox(
+                          height: tokens.minTouchTarget,
+                          child: Switch(
+                            value: voiceCountdownEnabled,
+                            onChanged: (enabled) => ref
+                                .read(voiceCountdownEnabledProvider.notifier)
+                                .setEnabled(enabled),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

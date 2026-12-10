@@ -6,6 +6,7 @@ import 'package:suvamove/core/utils/validators.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/daos/session_dao.dart';
 import 'package:suvamove/data/local/tables/sync_columns.dart';
+import 'package:suvamove/data/remote/sources/session_log_remote_source.dart';
 import 'package:suvamove/data/repositories/sync_requester.dart';
 import 'package:uuid/uuid.dart';
 
@@ -104,6 +105,7 @@ class SessionRepository {
         painAfter: null,
         exercisesCompleted: 0,
         exercisesTotal: exercisesTotal,
+        skippedJson: null,
       );
 
       await sessionDao.insertSession(
@@ -128,11 +130,15 @@ class SessionRepository {
     }
   }
 
-  /// Completes an active session with [painAfter] and [exercisesCompleted].
+  /// Completes an active session with [painAfter], [exercisesCompleted],
+  /// optional updated [exercisesTotal] (when extended), and
+  /// [skippedExerciseIds].
   Future<Result<SessionLog>> completeSession({
     required String sessionId,
     required int painAfter,
     required int exercisesCompleted,
+    int? exercisesTotal,
+    List<String> skippedExerciseIds = const [],
   }) async {
     final uid = _uid();
     if (uid == null) return const Failure(UnauthorizedFailure());
@@ -164,6 +170,43 @@ class SessionRepository {
           completedAt: Value(now),
           painAfter: Value(painAfter),
           exercisesCompleted: Value(exercisesCompleted),
+          exercisesTotal: exercisesTotal != null
+              ? Value(exercisesTotal)
+              : const Value.absent(),
+          skippedJson: Value(
+            SessionLogRemoteSource.encodeSkippedJson(skippedExerciseIds),
+          ),
+        ),
+      );
+      syncRequester.requestSync();
+      final updated = await (sessionDao.select(sessionDao.sessionLogs)
+            ..where((t) => t.id.equals(sessionId)))
+          .getSingle();
+      return Success(updated);
+    } catch (e, st) {
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Extends an existing [SessionLog] with an updated [exercisesTotal] when
+  /// the user chooses `"Add 1 minute"` (without creating a new log).
+  Future<Result<SessionLog>> extendSession({
+    required String sessionId,
+    required int exercisesTotal,
+  }) async {
+    final uid = _uid();
+    if (uid == null) return const Failure(UnauthorizedFailure());
+
+    try {
+      final existing = await (sessionDao.select(sessionDao.sessionLogs)
+            ..where((t) => t.id.equals(sessionId) & t.userId.equals(uid)))
+          .getSingleOrNull();
+      if (existing == null) return const Failure(NotFoundFailure());
+
+      await sessionDao.updateSession(
+        SessionLogsCompanion(
+          id: Value(sessionId),
+          exercisesTotal: Value(exercisesTotal),
         ),
       );
       syncRequester.requestSync();

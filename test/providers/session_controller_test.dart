@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/errors/result.dart';
+import 'package:suvamove/core/services/tts_service.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/data/repositories/session_repository.dart';
@@ -11,6 +12,7 @@ import 'package:suvamove/domain/services/session_machine.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
 import 'package:suvamove/providers/session_providers.dart';
+import 'package:suvamove/providers/voice_guidance_provider.dart';
 
 class _MockRoutineRepository extends Mock implements RoutineRepository {}
 
@@ -110,6 +112,7 @@ void main() {
           illustrationKey: 'neck_1',
           safetyNote: 'Stop if sharp.',
           contentVersion: 1,
+          sidesMode: 'both',
         ),
       ),
     ],
@@ -132,6 +135,7 @@ void main() {
     painAfter: null,
     exercisesCompleted: 0,
     exercisesTotal: 1,
+    skippedJson: null,
   );
 
   test('SessionController manages lifecycle, wakelock, haptics, background pause, and save retry',
@@ -177,6 +181,7 @@ void main() {
         sessionTickerFactoryProvider.overrideWithValue(() => ticker),
         wakelockServiceProvider.overrideWithValue(wakelock),
         hapticsServiceProvider.overrideWithValue(haptics),
+        ttsServiceProvider.overrideWithValue(const NoOpTtsService()),
         latestPainPerAreaProvider.overrideWith(
           (ref) => Stream.value({'neck': neckPain}),
         ),
@@ -220,6 +225,8 @@ void main() {
         sessionId: 's1',
         painAfter: 4,
         exercisesCompleted: 1,
+        exercisesTotal: any(named: 'exercisesTotal'),
+        skippedExerciseIds: any(named: 'skippedExerciseIds'),
       ),
     ).thenAnswer((_) async => const Failure(ServerFailure(message: 'DB error')));
 
@@ -235,6 +242,8 @@ void main() {
         sessionId: 's1',
         painAfter: 4,
         exercisesCompleted: 1,
+        exercisesTotal: any(named: 'exercisesTotal'),
+        skippedExerciseIds: any(named: 'skippedExerciseIds'),
       ),
     ).thenAnswer(
       (_) async => Success(sampleLog.copyWith(painAfter: const Value(4))),

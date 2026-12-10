@@ -60,6 +60,7 @@ void main() {
             illustrationKey: 'neck_chin_tuck',
             safetyNote: 'Stop if sharp pain occurs.',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
       ],

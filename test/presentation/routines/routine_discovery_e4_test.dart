@@ -94,6 +94,7 @@ void main() {
       painAfter: 3,
       exercisesCompleted: 3,
       exercisesTotal: 3,
+      skippedJson: null,
     );
   }
 
@@ -481,6 +482,7 @@ void main() {
             safetyNote: 'Stop if sharp.',
             illustrationKey: 'neck_chin_tuck',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
         RoutineItemWithExercise(
@@ -508,6 +510,7 @@ void main() {
             safetyNote: 'Stay comfortable.',
             illustrationKey: 'neck_chin_tuck',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
       ],
@@ -614,6 +617,7 @@ void main() {
             safetyNote: 'Stop if sharp.',
             illustrationKey: 'neck_chin_tuck',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
         RoutineItemWithExercise(
@@ -641,6 +645,7 @@ void main() {
             safetyNote: 'Stop if sharp.',
             illustrationKey: 'neck_chin_tuck',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
       ],

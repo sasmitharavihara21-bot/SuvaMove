@@ -337,6 +337,7 @@ void main() {
             illustrationKey: 'neck_chin_tuck',
             safetyNote: 'Stay gentle.',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ]),
       );

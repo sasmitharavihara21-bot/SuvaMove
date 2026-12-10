@@ -45,6 +45,7 @@ void main() {
       illustrationKey: 'neck_chin_tuck',
       safetyNote: 'Keep shoulders relaxed.',
       contentVersion: 1,
+      sidesMode: 'both',
     ),
     const ExercisesTableData(
       id: 'ex2',
@@ -56,6 +57,7 @@ void main() {
       illustrationKey: 'shoulder_rolls',
       safetyNote: 'Move slowly.',
       contentVersion: 1,
+      sidesMode: 'both',
     ),
   ];
 

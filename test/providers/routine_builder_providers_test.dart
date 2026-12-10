@@ -142,6 +142,7 @@ void main() {
         illustrationKey: 'ex1',
         safetyNote: 'Stop if sharp.',
         contentVersion: 1,
+        sidesMode: 'both',
       ),
     ]);
 
