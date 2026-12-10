@@ -77,7 +77,7 @@ abstract final class ErrorMapper {
     if (statusCode != null) {
       return ServerFailure(
         statusCode: statusCode,
-        message: 'Request could not be completed (error $statusCode).',
+        message: 'Something went wrong on our side. Please try again soon.',
       );
     }
     return const ServerFailure();
@@ -125,7 +125,7 @@ abstract final class ErrorMapper {
         return const RequiresRecentLoginFailure();
       default:
         return UnknownFailure(
-          message: error.message ?? 'Authentication failed. Please try again.',
+          message: error.message ?? "Sign-in didn't go through. Please try again.",
         );
     }
   }

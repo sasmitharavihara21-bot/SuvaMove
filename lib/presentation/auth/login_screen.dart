@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
 import 'package:suvamove/core/utils/validators.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 
 /// Sign-in screen with inline validation, error banner, and password reset.
@@ -136,12 +137,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onSuccess: (_) {
                               Navigator.of(dialogContext).pop();
                               if (mounted) {
-                                ScaffoldMessenger.of(this.context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Password reset email sent. Please check your inbox.',
-                                    ),
-                                  ),
+                                showSuvaSuccessSnackBar(
+                                  this.context,
+                                  'Password reset email sent. Check your inbox.',
                                 );
                               }
                             },

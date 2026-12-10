@@ -410,9 +410,7 @@ class _LogPainBottomSheetState extends ConsumerState<LogPainBottomSheet> {
     result.fold(
       onSuccess: (_) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('Entry deleted')),
-        );
+        showSuvaSuccessSnackBar(context, 'Entry deleted');
       },
       onFailure: (failure) {
         setState(() => _submitError = failure.message);

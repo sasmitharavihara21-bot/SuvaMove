@@ -115,14 +115,11 @@ class BreaksScreen extends ConsumerWidget {
         .scheduleDebugTestNotification();
     if (!context.mounted) return;
     res.fold(
-      onSuccess: (_) => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Test notification scheduled for 10 seconds from now.'),
-        ),
+      onSuccess: (_) => showSuvaSuccessSnackBar(
+        context,
+        'Test reminder scheduled for 10 seconds from now.',
       ),
-      onFailure: (f) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(f.message)),
-      ),
+      onFailure: (f) => showSuvaErrorSnackBar(context, f.message),
     );
   }
 
