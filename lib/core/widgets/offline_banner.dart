@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
 
 /// Navy status banner shown under the app bar when the device is offline.
@@ -23,6 +24,7 @@ class OfflineBanner extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final tokens = SuvaTokens.of(context);
     final noun = pendingCount == 1 ? 'change' : 'changes';
     final text = 'Offline · $pendingCount $noun will sync later';
 
@@ -32,18 +34,21 @@ class OfflineBanner extends StatelessWidget {
       child: Container(
         width: double.infinity,
         color: SuvaTheme.navy,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spaceLg,
+          vertical: tokens.spaceSm + 2,
+        ),
         child: Row(
           children: [
-            const Icon(Icons.cloud_off, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
+            Icon(Icons.cloud_off, color: Colors.white, size: tokens.iconSm + 2),
+            SizedBox(width: tokens.spaceSm),
             Expanded(
               child: Text(
                 text,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).tabular,
               ),
             ),
           ],

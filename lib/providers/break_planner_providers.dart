@@ -93,6 +93,32 @@ final breakTickerProvider = StreamProvider<DateTime>((ref) {
   return Stream.periodic(const Duration(minutes: 1), (_) => clock());
 });
 
+/// Tracks local calendar days (`YYYY-MM-DD`) where the user tapped
+/// `"Skip today"` on the Next break card without altering any schedule.
+class SkippedBreakDaysNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  /// Formats [date] as a local `YYYY-MM-DD` key.
+  static String dayKey(DateTime date) {
+    final local = date.toLocal();
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    return '${local.year}-$m-$d';
+  }
+
+  /// Marks [now]'s local calendar day as skipped.
+  void skipToday(DateTime now) {
+    state = {...state, dayKey(now)};
+  }
+}
+
+/// Provides [SkippedBreakDaysNotifier].
+final skippedBreakDaysProvider =
+    NotifierProvider<SkippedBreakDaysNotifier, Set<String>>(
+  SkippedBreakDaysNotifier.new,
+);
+
 /// ViewModel state for [BreakPlannerScreen].
 class BreakPlannerViewState {
   /// Creates a [BreakPlannerViewState].
@@ -104,6 +130,7 @@ class BreakPlannerViewState {
     required this.permissionStatus,
     required this.routineNamesById,
     required this.now,
+    this.skippedToday = false,
   });
 
   /// All non-deleted user break schedules.
@@ -126,6 +153,9 @@ class BreakPlannerViewState {
 
   /// Current timestamp used for countdown calculation.
   final DateTime now;
+
+  /// Whether the user chose `"Skip today"` for the current calendar day.
+  final bool skippedToday;
 }
 
 /// Computes [BreakPlannerViewState] reactively from schedules, routines,
@@ -139,12 +169,15 @@ final breakPlannerProvider = Provider<AsyncValue<BreakPlannerViewState>>((ref) {
   final tickerNow = ref.watch(breakTickerProvider).asData?.value;
   final now = tickerNow ?? ref.watch(clockProvider)();
   final scheduler = ref.watch(breakSchedulerProvider);
+  final skippedDays = ref.watch(skippedBreakDaysProvider);
 
   return schedulesAsync.whenData((schedules) {
     final routineNames = <String, String>{
       for (final r in routines) r.id: r.name,
     };
     final remindersEnabled = profile?.remindersEnabled ?? true;
+    final isSkippedToday =
+        skippedDays.contains(SkippedBreakDaysNotifier.dayKey(now));
 
     final specs = schedules
         .map(
@@ -161,8 +194,11 @@ final breakPlannerProvider = Provider<AsyncValue<BreakPlannerViewState>>((ref) {
         )
         .toList();
 
+    final searchFrom = isSkippedToday
+        ? DateTime(now.year, now.month, now.day).add(const Duration(days: 1))
+        : now;
     final nextBreak =
-        remindersEnabled ? scheduler.nextBreakAcross(specs, now) : null;
+        remindersEnabled ? scheduler.nextBreakAcross(specs, searchFrom) : null;
     final nextRoutineName = nextBreak?.routineId != null
         ? routineNames[nextBreak!.routineId!]
         : null;
@@ -175,6 +211,7 @@ final breakPlannerProvider = Provider<AsyncValue<BreakPlannerViewState>>((ref) {
       permissionStatus: permission,
       routineNamesById: routineNames,
       now: now,
+      skippedToday: isSkippedToday,
     );
   });
 });

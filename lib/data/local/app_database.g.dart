@@ -104,6 +104,18 @@ class $ExercisesTableTable extends ExercisesTable
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sidesModeMeta = const VerificationMeta(
+    'sidesMode',
+  );
+  @override
+  late final GeneratedColumn<String> sidesMode = GeneratedColumn<String>(
+    'sides_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('both'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -115,6 +127,7 @@ class $ExercisesTableTable extends ExercisesTable
     illustrationKey,
     safetyNote,
     contentVersion,
+    sidesMode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -209,6 +222,12 @@ class $ExercisesTableTable extends ExercisesTable
     } else if (isInserting) {
       context.missing(_contentVersionMeta);
     }
+    if (data.containsKey('sides_mode')) {
+      context.handle(
+        _sidesModeMeta,
+        sidesMode.isAcceptableOrUnknown(data['sides_mode']!, _sidesModeMeta),
+      );
+    }
     return context;
   }
 
@@ -254,6 +273,10 @@ class $ExercisesTableTable extends ExercisesTable
         DriftSqlType.int,
         data['${effectivePrefix}content_version'],
       )!,
+      sidesMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sides_mode'],
+      )!,
     );
   }
 
@@ -291,6 +314,9 @@ class ExercisesTableData extends DataClass
 
   /// Seed content version for idempotent upgrades.
   final int contentVersion;
+
+  /// Symmetry mode (`both`, `oneSideTwice`, or `alternate`).
+  final String sidesMode;
   const ExercisesTableData({
     required this.id,
     required this.name,
@@ -301,6 +327,7 @@ class ExercisesTableData extends DataClass
     required this.illustrationKey,
     required this.safetyNote,
     required this.contentVersion,
+    required this.sidesMode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -314,6 +341,7 @@ class ExercisesTableData extends DataClass
     map['illustration_key'] = Variable<String>(illustrationKey);
     map['safety_note'] = Variable<String>(safetyNote);
     map['content_version'] = Variable<int>(contentVersion);
+    map['sides_mode'] = Variable<String>(sidesMode);
     return map;
   }
 
@@ -328,6 +356,7 @@ class ExercisesTableData extends DataClass
       illustrationKey: Value(illustrationKey),
       safetyNote: Value(safetyNote),
       contentVersion: Value(contentVersion),
+      sidesMode: Value(sidesMode),
     );
   }
 
@@ -346,6 +375,7 @@ class ExercisesTableData extends DataClass
       illustrationKey: serializer.fromJson<String>(json['illustrationKey']),
       safetyNote: serializer.fromJson<String>(json['safetyNote']),
       contentVersion: serializer.fromJson<int>(json['contentVersion']),
+      sidesMode: serializer.fromJson<String>(json['sidesMode']),
     );
   }
   @override
@@ -361,6 +391,7 @@ class ExercisesTableData extends DataClass
       'illustrationKey': serializer.toJson<String>(illustrationKey),
       'safetyNote': serializer.toJson<String>(safetyNote),
       'contentVersion': serializer.toJson<int>(contentVersion),
+      'sidesMode': serializer.toJson<String>(sidesMode),
     };
   }
 
@@ -374,6 +405,7 @@ class ExercisesTableData extends DataClass
     String? illustrationKey,
     String? safetyNote,
     int? contentVersion,
+    String? sidesMode,
   }) => ExercisesTableData(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -384,6 +416,7 @@ class ExercisesTableData extends DataClass
     illustrationKey: illustrationKey ?? this.illustrationKey,
     safetyNote: safetyNote ?? this.safetyNote,
     contentVersion: contentVersion ?? this.contentVersion,
+    sidesMode: sidesMode ?? this.sidesMode,
   );
   ExercisesTableData copyWithCompanion(ExercisesTableCompanion data) {
     return ExercisesTableData(
@@ -408,6 +441,7 @@ class ExercisesTableData extends DataClass
       contentVersion: data.contentVersion.present
           ? data.contentVersion.value
           : this.contentVersion,
+      sidesMode: data.sidesMode.present ? data.sidesMode.value : this.sidesMode,
     );
   }
 
@@ -422,7 +456,8 @@ class ExercisesTableData extends DataClass
           ..write('difficulty: $difficulty, ')
           ..write('illustrationKey: $illustrationKey, ')
           ..write('safetyNote: $safetyNote, ')
-          ..write('contentVersion: $contentVersion')
+          ..write('contentVersion: $contentVersion, ')
+          ..write('sidesMode: $sidesMode')
           ..write(')'))
         .toString();
   }
@@ -438,6 +473,7 @@ class ExercisesTableData extends DataClass
     illustrationKey,
     safetyNote,
     contentVersion,
+    sidesMode,
   );
   @override
   bool operator ==(Object other) =>
@@ -451,7 +487,8 @@ class ExercisesTableData extends DataClass
           other.difficulty == this.difficulty &&
           other.illustrationKey == this.illustrationKey &&
           other.safetyNote == this.safetyNote &&
-          other.contentVersion == this.contentVersion);
+          other.contentVersion == this.contentVersion &&
+          other.sidesMode == this.sidesMode);
 }
 
 class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
@@ -464,6 +501,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
   final Value<String> illustrationKey;
   final Value<String> safetyNote;
   final Value<int> contentVersion;
+  final Value<String> sidesMode;
   final Value<int> rowid;
   const ExercisesTableCompanion({
     this.id = const Value.absent(),
@@ -475,6 +513,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
     this.illustrationKey = const Value.absent(),
     this.safetyNote = const Value.absent(),
     this.contentVersion = const Value.absent(),
+    this.sidesMode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExercisesTableCompanion.insert({
@@ -487,6 +526,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
     required String illustrationKey,
     required String safetyNote,
     required int contentVersion,
+    this.sidesMode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -507,6 +547,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
     Expression<String>? illustrationKey,
     Expression<String>? safetyNote,
     Expression<int>? contentVersion,
+    Expression<String>? sidesMode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -519,6 +560,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
       if (illustrationKey != null) 'illustration_key': illustrationKey,
       if (safetyNote != null) 'safety_note': safetyNote,
       if (contentVersion != null) 'content_version': contentVersion,
+      if (sidesMode != null) 'sides_mode': sidesMode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -533,6 +575,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
     Value<String>? illustrationKey,
     Value<String>? safetyNote,
     Value<int>? contentVersion,
+    Value<String>? sidesMode,
     Value<int>? rowid,
   }) {
     return ExercisesTableCompanion(
@@ -545,6 +588,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
       illustrationKey: illustrationKey ?? this.illustrationKey,
       safetyNote: safetyNote ?? this.safetyNote,
       contentVersion: contentVersion ?? this.contentVersion,
+      sidesMode: sidesMode ?? this.sidesMode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -579,6 +623,9 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
     if (contentVersion.present) {
       map['content_version'] = Variable<int>(contentVersion.value);
     }
+    if (sidesMode.present) {
+      map['sides_mode'] = Variable<String>(sidesMode.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -597,6 +644,7 @@ class ExercisesTableCompanion extends UpdateCompanion<ExercisesTableData> {
           ..write('illustrationKey: $illustrationKey, ')
           ..write('safetyNote: $safetyNote, ')
           ..write('contentVersion: $contentVersion, ')
+          ..write('sidesMode: $sidesMode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -750,6 +798,17 @@ class $PainEntriesTable extends PainEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _triggersJsonMeta = const VerificationMeta(
+    'triggersJson',
+  );
+  @override
+  late final GeneratedColumn<String> triggersJson = GeneratedColumn<String>(
+    'triggers_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _loggedAtMeta = const VerificationMeta(
     'loggedAt',
   );
@@ -776,6 +835,7 @@ class $PainEntriesTable extends PainEntries
     painLevel,
     painType,
     note,
+    triggersJson,
     loggedAt,
   ];
   @override
@@ -884,6 +944,15 @@ class $PainEntriesTable extends PainEntries
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('triggers_json')) {
+      context.handle(
+        _triggersJsonMeta,
+        triggersJson.isAcceptableOrUnknown(
+          data['triggers_json']!,
+          _triggersJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('logged_at')) {
       context.handle(
         _loggedAtMeta,
@@ -953,6 +1022,10 @@ class $PainEntriesTable extends PainEntries
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      triggersJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}triggers_json'],
+      ),
       loggedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}logged_at'],
@@ -992,6 +1065,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
   /// Optional user notes (up to 300 characters).
   final String? note;
 
+  /// Optional JSON array of trigger tag keys (up to 3).
+  final String? triggersJson;
+
   /// Timestamp when the pain check-in occurred.
   final DateTime loggedAt;
   const PainEntry({
@@ -1008,6 +1084,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     required this.painLevel,
     required this.painType,
     this.note,
+    this.triggersJson,
     required this.loggedAt,
   });
   @override
@@ -1030,6 +1107,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || triggersJson != null) {
+      map['triggers_json'] = Variable<String>(triggersJson);
+    }
     map['logged_at'] = Variable<DateTime>(loggedAt);
     return map;
   }
@@ -1051,6 +1131,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: Value(painLevel),
       painType: Value(painType),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      triggersJson: triggersJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(triggersJson),
       loggedAt: Value(loggedAt),
     );
   }
@@ -1074,6 +1157,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: serializer.fromJson<int>(json['painLevel']),
       painType: serializer.fromJson<String>(json['painType']),
       note: serializer.fromJson<String?>(json['note']),
+      triggersJson: serializer.fromJson<String?>(json['triggersJson']),
       loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
     );
   }
@@ -1094,6 +1178,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       'painLevel': serializer.toJson<int>(painLevel),
       'painType': serializer.toJson<String>(painType),
       'note': serializer.toJson<String?>(note),
+      'triggersJson': serializer.toJson<String?>(triggersJson),
       'loggedAt': serializer.toJson<DateTime>(loggedAt),
     };
   }
@@ -1112,6 +1197,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     int? painLevel,
     String? painType,
     Value<String?> note = const Value.absent(),
+    Value<String?> triggersJson = const Value.absent(),
     DateTime? loggedAt,
   }) => PainEntry(
     id: id ?? this.id,
@@ -1127,6 +1213,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     painLevel: painLevel ?? this.painLevel,
     painType: painType ?? this.painType,
     note: note.present ? note.value : this.note,
+    triggersJson: triggersJson.present ? triggersJson.value : this.triggersJson,
     loggedAt: loggedAt ?? this.loggedAt,
   );
   PainEntry copyWithCompanion(PainEntriesCompanion data) {
@@ -1148,6 +1235,9 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
       painLevel: data.painLevel.present ? data.painLevel.value : this.painLevel,
       painType: data.painType.present ? data.painType.value : this.painType,
       note: data.note.present ? data.note.value : this.note,
+      triggersJson: data.triggersJson.present
+          ? data.triggersJson.value
+          : this.triggersJson,
       loggedAt: data.loggedAt.present ? data.loggedAt.value : this.loggedAt,
     );
   }
@@ -1168,6 +1258,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
           ..write('painLevel: $painLevel, ')
           ..write('painType: $painType, ')
           ..write('note: $note, ')
+          ..write('triggersJson: $triggersJson, ')
           ..write('loggedAt: $loggedAt')
           ..write(')'))
         .toString();
@@ -1188,6 +1279,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
     painLevel,
     painType,
     note,
+    triggersJson,
     loggedAt,
   );
   @override
@@ -1207,6 +1299,7 @@ class PainEntry extends DataClass implements Insertable<PainEntry> {
           other.painLevel == this.painLevel &&
           other.painType == this.painType &&
           other.note == this.note &&
+          other.triggersJson == this.triggersJson &&
           other.loggedAt == this.loggedAt);
 }
 
@@ -1224,6 +1317,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
   final Value<int> painLevel;
   final Value<String> painType;
   final Value<String?> note;
+  final Value<String?> triggersJson;
   final Value<DateTime> loggedAt;
   final Value<int> rowid;
   const PainEntriesCompanion({
@@ -1240,6 +1334,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     this.painLevel = const Value.absent(),
     this.painType = const Value.absent(),
     this.note = const Value.absent(),
+    this.triggersJson = const Value.absent(),
     this.loggedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1257,6 +1352,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     required int painLevel,
     required String painType,
     this.note = const Value.absent(),
+    this.triggersJson = const Value.absent(),
     required DateTime loggedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1282,6 +1378,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     Expression<int>? painLevel,
     Expression<String>? painType,
     Expression<String>? note,
+    Expression<String>? triggersJson,
     Expression<DateTime>? loggedAt,
     Expression<int>? rowid,
   }) {
@@ -1299,6 +1396,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
       if (painLevel != null) 'pain_level': painLevel,
       if (painType != null) 'pain_type': painType,
       if (note != null) 'note': note,
+      if (triggersJson != null) 'triggers_json': triggersJson,
       if (loggedAt != null) 'logged_at': loggedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1318,6 +1416,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     Value<int>? painLevel,
     Value<String>? painType,
     Value<String?>? note,
+    Value<String?>? triggersJson,
     Value<DateTime>? loggedAt,
     Value<int>? rowid,
   }) {
@@ -1335,6 +1434,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
       painLevel: painLevel ?? this.painLevel,
       painType: painType ?? this.painType,
       note: note ?? this.note,
+      triggersJson: triggersJson ?? this.triggersJson,
       loggedAt: loggedAt ?? this.loggedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1382,6 +1482,9 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (triggersJson.present) {
+      map['triggers_json'] = Variable<String>(triggersJson.value);
+    }
     if (loggedAt.present) {
       map['logged_at'] = Variable<DateTime>(loggedAt.value);
     }
@@ -1407,6 +1510,7 @@ class PainEntriesCompanion extends UpdateCompanion<PainEntry> {
           ..write('painLevel: $painLevel, ')
           ..write('painType: $painType, ')
           ..write('note: $note, ')
+          ..write('triggersJson: $triggersJson, ')
           ..write('loggedAt: $loggedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3983,6 +4087,17 @@ class $SessionLogsTable extends SessionLogs
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _skippedJsonMeta = const VerificationMeta(
+    'skippedJson',
+  );
+  @override
+  late final GeneratedColumn<String> skippedJson = GeneratedColumn<String>(
+    'skipped_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4001,6 +4116,7 @@ class $SessionLogsTable extends SessionLogs
     painAfter,
     exercisesCompleted,
     exercisesTotal,
+    skippedJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4137,6 +4253,15 @@ class $SessionLogsTable extends SessionLogs
     } else if (isInserting) {
       context.missing(_exercisesTotalMeta);
     }
+    if (data.containsKey('skipped_json')) {
+      context.handle(
+        _skippedJsonMeta,
+        skippedJson.isAcceptableOrUnknown(
+          data['skipped_json']!,
+          _skippedJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4210,6 +4335,10 @@ class $SessionLogsTable extends SessionLogs
         DriftSqlType.int,
         data['${effectivePrefix}exercises_total'],
       )!,
+      skippedJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skipped_json'],
+      ),
     );
   }
 
@@ -4253,6 +4382,9 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
 
   /// Total number of exercises in the session.
   final int exercisesTotal;
+
+  /// Optional JSON-encoded list of skipped exercise IDs.
+  final String? skippedJson;
   const SessionLog({
     required this.id,
     required this.userId,
@@ -4270,6 +4402,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
     this.painAfter,
     required this.exercisesCompleted,
     required this.exercisesTotal,
+    this.skippedJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4298,6 +4431,9 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
     }
     map['exercises_completed'] = Variable<int>(exercisesCompleted);
     map['exercises_total'] = Variable<int>(exercisesTotal);
+    if (!nullToAbsent || skippedJson != null) {
+      map['skipped_json'] = Variable<String>(skippedJson);
+    }
     return map;
   }
 
@@ -4327,6 +4463,9 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
           : Value(painAfter),
       exercisesCompleted: Value(exercisesCompleted),
       exercisesTotal: Value(exercisesTotal),
+      skippedJson: skippedJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skippedJson),
     );
   }
 
@@ -4352,6 +4491,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
       painAfter: serializer.fromJson<int?>(json['painAfter']),
       exercisesCompleted: serializer.fromJson<int>(json['exercisesCompleted']),
       exercisesTotal: serializer.fromJson<int>(json['exercisesTotal']),
+      skippedJson: serializer.fromJson<String?>(json['skippedJson']),
     );
   }
   @override
@@ -4374,6 +4514,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
       'painAfter': serializer.toJson<int?>(painAfter),
       'exercisesCompleted': serializer.toJson<int>(exercisesCompleted),
       'exercisesTotal': serializer.toJson<int>(exercisesTotal),
+      'skippedJson': serializer.toJson<String?>(skippedJson),
     };
   }
 
@@ -4394,6 +4535,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
     Value<int?> painAfter = const Value.absent(),
     int? exercisesCompleted,
     int? exercisesTotal,
+    Value<String?> skippedJson = const Value.absent(),
   }) => SessionLog(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -4411,6 +4553,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
     painAfter: painAfter.present ? painAfter.value : this.painAfter,
     exercisesCompleted: exercisesCompleted ?? this.exercisesCompleted,
     exercisesTotal: exercisesTotal ?? this.exercisesTotal,
+    skippedJson: skippedJson.present ? skippedJson.value : this.skippedJson,
   );
   SessionLog copyWithCompanion(SessionLogsCompanion data) {
     return SessionLog(
@@ -4442,6 +4585,9 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
       exercisesTotal: data.exercisesTotal.present
           ? data.exercisesTotal.value
           : this.exercisesTotal,
+      skippedJson: data.skippedJson.present
+          ? data.skippedJson.value
+          : this.skippedJson,
     );
   }
 
@@ -4463,7 +4609,8 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
           ..write('painBefore: $painBefore, ')
           ..write('painAfter: $painAfter, ')
           ..write('exercisesCompleted: $exercisesCompleted, ')
-          ..write('exercisesTotal: $exercisesTotal')
+          ..write('exercisesTotal: $exercisesTotal, ')
+          ..write('skippedJson: $skippedJson')
           ..write(')'))
         .toString();
   }
@@ -4486,6 +4633,7 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
     painAfter,
     exercisesCompleted,
     exercisesTotal,
+    skippedJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -4506,7 +4654,8 @@ class SessionLog extends DataClass implements Insertable<SessionLog> {
           other.painBefore == this.painBefore &&
           other.painAfter == this.painAfter &&
           other.exercisesCompleted == this.exercisesCompleted &&
-          other.exercisesTotal == this.exercisesTotal);
+          other.exercisesTotal == this.exercisesTotal &&
+          other.skippedJson == this.skippedJson);
 }
 
 class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
@@ -4526,6 +4675,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
   final Value<int?> painAfter;
   final Value<int> exercisesCompleted;
   final Value<int> exercisesTotal;
+  final Value<String?> skippedJson;
   final Value<int> rowid;
   const SessionLogsCompanion({
     this.id = const Value.absent(),
@@ -4544,6 +4694,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
     this.painAfter = const Value.absent(),
     this.exercisesCompleted = const Value.absent(),
     this.exercisesTotal = const Value.absent(),
+    this.skippedJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionLogsCompanion.insert({
@@ -4563,6 +4714,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
     this.painAfter = const Value.absent(),
     required int exercisesCompleted,
     required int exercisesTotal,
+    this.skippedJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        userId = Value(userId),
@@ -4590,6 +4742,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
     Expression<int>? painAfter,
     Expression<int>? exercisesCompleted,
     Expression<int>? exercisesTotal,
+    Expression<String>? skippedJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4609,6 +4762,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
       if (painAfter != null) 'pain_after': painAfter,
       if (exercisesCompleted != null) 'exercises_completed': exercisesCompleted,
       if (exercisesTotal != null) 'exercises_total': exercisesTotal,
+      if (skippedJson != null) 'skipped_json': skippedJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4630,6 +4784,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
     Value<int?>? painAfter,
     Value<int>? exercisesCompleted,
     Value<int>? exercisesTotal,
+    Value<String?>? skippedJson,
     Value<int>? rowid,
   }) {
     return SessionLogsCompanion(
@@ -4649,6 +4804,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
       painAfter: painAfter ?? this.painAfter,
       exercisesCompleted: exercisesCompleted ?? this.exercisesCompleted,
       exercisesTotal: exercisesTotal ?? this.exercisesTotal,
+      skippedJson: skippedJson ?? this.skippedJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4704,6 +4860,9 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
     if (exercisesTotal.present) {
       map['exercises_total'] = Variable<int>(exercisesTotal.value);
     }
+    if (skippedJson.present) {
+      map['skipped_json'] = Variable<String>(skippedJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4729,6 +4888,7 @@ class SessionLogsCompanion extends UpdateCompanion<SessionLog> {
           ..write('painAfter: $painAfter, ')
           ..write('exercisesCompleted: $exercisesCompleted, ')
           ..write('exercisesTotal: $exercisesTotal, ')
+          ..write('skippedJson: $skippedJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6663,6 +6823,7 @@ typedef $$ExercisesTableTableCreateCompanionBuilder =
       required String illustrationKey,
       required String safetyNote,
       required int contentVersion,
+      Value<String> sidesMode,
       Value<int> rowid,
     });
 typedef $$ExercisesTableTableUpdateCompanionBuilder =
@@ -6676,6 +6837,7 @@ typedef $$ExercisesTableTableUpdateCompanionBuilder =
       Value<String> illustrationKey,
       Value<String> safetyNote,
       Value<int> contentVersion,
+      Value<String> sidesMode,
       Value<int> rowid,
     });
 
@@ -6765,6 +6927,11 @@ class $$ExercisesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get sidesMode => $composableBuilder(
+    column: $table.sidesMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> routineItemsRefs(
     Expression<bool> Function($$RoutineItemsTableFilterComposer f) f,
   ) {
@@ -6844,6 +7011,11 @@ class $$ExercisesTableTableOrderingComposer
     column: $table.contentVersion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get sidesMode => $composableBuilder(
+    column: $table.sidesMode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercisesTableTableAnnotationComposer
@@ -6893,6 +7065,9 @@ class $$ExercisesTableTableAnnotationComposer
     column: $table.contentVersion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get sidesMode =>
+      $composableBuilder(column: $table.sidesMode, builder: (column) => column);
 
   Expression<T> routineItemsRefs<T extends Object>(
     Expression<T> Function($$RoutineItemsTableAnnotationComposer a) f,
@@ -6959,6 +7134,7 @@ class $$ExercisesTableTableTableManager
                 Value<String> illustrationKey = const Value.absent(),
                 Value<String> safetyNote = const Value.absent(),
                 Value<int> contentVersion = const Value.absent(),
+                Value<String> sidesMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesTableCompanion(
                 id: id,
@@ -6970,6 +7146,7 @@ class $$ExercisesTableTableTableManager
                 illustrationKey: illustrationKey,
                 safetyNote: safetyNote,
                 contentVersion: contentVersion,
+                sidesMode: sidesMode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6983,6 +7160,7 @@ class $$ExercisesTableTableTableManager
                 required String illustrationKey,
                 required String safetyNote,
                 required int contentVersion,
+                Value<String> sidesMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesTableCompanion.insert(
                 id: id,
@@ -6994,6 +7172,7 @@ class $$ExercisesTableTableTableManager
                 illustrationKey: illustrationKey,
                 safetyNote: safetyNote,
                 contentVersion: contentVersion,
+                sidesMode: sidesMode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7068,6 +7247,7 @@ typedef $$PainEntriesTableCreateCompanionBuilder =
       required int painLevel,
       required String painType,
       Value<String?> note,
+      Value<String?> triggersJson,
       required DateTime loggedAt,
       Value<int> rowid,
     });
@@ -7086,6 +7266,7 @@ typedef $$PainEntriesTableUpdateCompanionBuilder =
       Value<int> painLevel,
       Value<String> painType,
       Value<String?> note,
+      Value<String?> triggersJson,
       Value<DateTime> loggedAt,
       Value<int> rowid,
     });
@@ -7161,6 +7342,11 @@ class $$PainEntriesTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7244,6 +7430,11 @@ class $$PainEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get loggedAt => $composableBuilder(
     column: $table.loggedAt,
     builder: (column) => ColumnOrderings(column),
@@ -7302,6 +7493,11 @@ class $$PainEntriesTableAnnotationComposer
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<String> get triggersJson => $composableBuilder(
+    column: $table.triggersJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get loggedAt =>
       $composableBuilder(column: $table.loggedAt, builder: (column) => column);
 }
@@ -7350,6 +7546,7 @@ class $$PainEntriesTableTableManager
                 Value<int> painLevel = const Value.absent(),
                 Value<String> painType = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> triggersJson = const Value.absent(),
                 Value<DateTime> loggedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PainEntriesCompanion(
@@ -7366,6 +7563,7 @@ class $$PainEntriesTableTableManager
                 painLevel: painLevel,
                 painType: painType,
                 note: note,
+                triggersJson: triggersJson,
                 loggedAt: loggedAt,
                 rowid: rowid,
               ),
@@ -7384,6 +7582,7 @@ class $$PainEntriesTableTableManager
                 required int painLevel,
                 required String painType,
                 Value<String?> note = const Value.absent(),
+                Value<String?> triggersJson = const Value.absent(),
                 required DateTime loggedAt,
                 Value<int> rowid = const Value.absent(),
               }) => PainEntriesCompanion.insert(
@@ -7400,6 +7599,7 @@ class $$PainEntriesTableTableManager
                 painLevel: painLevel,
                 painType: painType,
                 note: note,
+                triggersJson: triggersJson,
                 loggedAt: loggedAt,
                 rowid: rowid,
               ),
@@ -9165,6 +9365,7 @@ typedef $$SessionLogsTableCreateCompanionBuilder =
       Value<int?> painAfter,
       required int exercisesCompleted,
       required int exercisesTotal,
+      Value<String?> skippedJson,
       Value<int> rowid,
     });
 typedef $$SessionLogsTableUpdateCompanionBuilder =
@@ -9185,6 +9386,7 @@ typedef $$SessionLogsTableUpdateCompanionBuilder =
       Value<int?> painAfter,
       Value<int> exercisesCompleted,
       Value<int> exercisesTotal,
+      Value<String?> skippedJson,
       Value<int> rowid,
     });
 
@@ -9291,6 +9493,11 @@ class $$SessionLogsTableFilterComposer
 
   ColumnFilters<int> get exercisesTotal => $composableBuilder(
     column: $table.exercisesTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skippedJson => $composableBuilder(
+    column: $table.skippedJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9402,6 +9609,11 @@ class $$SessionLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get skippedJson => $composableBuilder(
+    column: $table.skippedJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get routineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9492,6 +9704,11 @@ class $$SessionLogsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get skippedJson => $composableBuilder(
+    column: $table.skippedJson,
+    builder: (column) => column,
+  );
+
   $$RoutinesTableAnnotationComposer get routineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -9560,6 +9777,7 @@ class $$SessionLogsTableTableManager
                 Value<int?> painAfter = const Value.absent(),
                 Value<int> exercisesCompleted = const Value.absent(),
                 Value<int> exercisesTotal = const Value.absent(),
+                Value<String?> skippedJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionLogsCompanion(
                 id: id,
@@ -9578,6 +9796,7 @@ class $$SessionLogsTableTableManager
                 painAfter: painAfter,
                 exercisesCompleted: exercisesCompleted,
                 exercisesTotal: exercisesTotal,
+                skippedJson: skippedJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9598,6 +9817,7 @@ class $$SessionLogsTableTableManager
                 Value<int?> painAfter = const Value.absent(),
                 required int exercisesCompleted,
                 required int exercisesTotal,
+                Value<String?> skippedJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionLogsCompanion.insert(
                 id: id,
@@ -9616,6 +9836,7 @@ class $$SessionLogsTableTableManager
                 painAfter: painAfter,
                 exercisesCompleted: exercisesCompleted,
                 exercisesTotal: exercisesTotal,
+                skippedJson: skippedJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

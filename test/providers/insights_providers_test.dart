@@ -78,6 +78,7 @@ void main() {
         painAfter: 3,
         exercisesCompleted: 3,
         exercisesTotal: 3,
+        skippedJson: null,
       ),
     ]);
     await Future<void>.delayed(const Duration(milliseconds: 10));

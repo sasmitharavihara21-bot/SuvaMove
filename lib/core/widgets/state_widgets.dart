@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 
-/// Shimmer-free pulsing loading placeholder that stays static when reduced
-/// motion is enabled.
+/// Shimmer-free pulsing loading placeholder that stops animating completely when
+/// reduced motion is enabled.
 class SkeletonLoader extends StatefulWidget {
   /// Creates a [SkeletonLoader].
   const SkeletonLoader({
     this.width = double.infinity,
     this.height = 72,
-    this.borderRadius = 24,
+    this.borderRadius,
     super.key,
   });
 
@@ -18,8 +21,8 @@ class SkeletonLoader extends StatefulWidget {
   /// Placeholder height.
   final double height;
 
-  /// Corner radius in logical pixels.
-  final double borderRadius;
+  /// Optional corner radius override (defaults to `SuvaTokens.radiusLg`).
+  final double? borderRadius;
 
   @override
   State<SkeletonLoader> createState() => _SkeletonLoaderState();
@@ -35,7 +38,21 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
-    )..repeat(reverse: true);
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override
@@ -47,20 +64,23 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
   @override
   Widget build(BuildContext context) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final tokens = SuvaTokens.of(context);
     final baseColor = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final radius = widget.borderRadius ?? tokens.radiusLg;
 
     return Semantics(
       label: 'Loading content',
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          final alpha = reducedMotion ? 0.55 : (0.35 + 0.35 * _controller.value);
+          final alpha =
+              reducedMotion ? 0.55 : (0.35 + 0.35 * _controller.value);
           return Container(
             width: widget.width,
             height: widget.height,
             decoration: BoxDecoration(
               color: baseColor.withValues(alpha: alpha),
-              borderRadius: BorderRadius.circular(widget.borderRadius),
+              borderRadius: BorderRadius.circular(radius),
             ),
           );
         },
@@ -69,7 +89,8 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
   }
 }
 
-/// Friendly empty-state card with an icon, title, message, and primary action.
+/// Friendly empty-state card with an optional painted [illustration], fallback
+/// [icon], title, message, and one clear primary action.
 class EmptyState extends StatelessWidget {
   /// Creates an [EmptyState].
   const EmptyState({
@@ -78,11 +99,15 @@ class EmptyState extends StatelessWidget {
     required this.message,
     required this.actionLabel,
     required this.onAction,
+    this.illustration,
     super.key,
   });
 
-  /// Leading illustration icon.
+  /// Fallback icon when [illustration] is not provided.
   final IconData icon;
+
+  /// Optional vector illustration variant.
+  final EmptyIllustrationKind? illustration;
 
   /// Short headline.
   final String title;
@@ -99,23 +124,32 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
+
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(tokens.spaceXl),
         child: Card(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(tokens.spaceXl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 48, color: theme.colorScheme.primary),
-                const SizedBox(height: 16),
+                if (illustration != null)
+                  EmptyStateIllustration(kind: illustration!)
+                else
+                  Icon(
+                    icon,
+                    size: tokens.iconXl,
+                    color: theme.colorScheme.primary,
+                  ),
+                SizedBox(height: tokens.spaceLg),
                 Text(
                   title,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
                 Text(
                   message,
                   textAlign: TextAlign.center,
@@ -123,7 +157,7 @@ class EmptyState extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: tokens.spaceLg + tokens.spaceXs),
                 FilledButton(
                   onPressed: onAction,
                   child: Text(actionLabel),
@@ -155,27 +189,29 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
+
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(tokens.spaceXl),
         child: Card(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(tokens.spaceXl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.error_outline,
-                  size: 48,
+                  size: tokens.iconXl,
                   color: theme.colorScheme.error,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: tokens.spaceLg),
                 Text(
                   'Something went wrong',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
                 Text(
                   failure.message,
                   textAlign: TextAlign.center,
@@ -183,7 +219,7 @@ class ErrorView extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: tokens.spaceLg + tokens.spaceXs),
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh),
@@ -204,13 +240,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndoSnackBar(
   required String message,
   required VoidCallback onUndo,
 }) {
+  AppHaptics.selection();
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   return messenger.showSnackBar(
     SnackBar(
       duration: const Duration(seconds: 6),
       behavior: SnackBarBehavior.floating,
-      content: Text(message),
+      content: Semantics(
+        liveRegion: true,
+        child: Text(message),
+      ),
       action: SnackBarAction(
         label: 'Undo',
         onPressed: onUndo,

@@ -47,8 +47,7 @@ final class TimeoutFailure extends AppFailure {
 final class UnauthorizedFailure extends AppFailure {
   /// Creates an [UnauthorizedFailure].
   const UnauthorizedFailure({
-    super.message =
-        'Your session has expired or you are not authorized. Please sign in again.',
+    super.message = 'Please sign in again to continue.',
   });
 
   @override
@@ -129,7 +128,7 @@ final class ServerFailure extends AppFailure {
   /// Creates a [ServerFailure] with an optional HTTP [statusCode].
   const ServerFailure({
     this.statusCode,
-    super.message = 'A server error occurred. Please try again later.',
+    super.message = 'Something went wrong on our side. Please try again soon.',
   });
 
   /// HTTP status code returned by the server, if available.

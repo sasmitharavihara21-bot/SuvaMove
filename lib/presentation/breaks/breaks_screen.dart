@@ -256,7 +256,10 @@ class BreaksScreen extends ConsumerWidget {
 }
 
 class _NextBreakCard extends StatelessWidget {
-  const _NextBreakCard({required this.state, required this.onSkipToday});
+  const _NextBreakCard({
+    required this.state,
+    required this.onSkipToday,
+  });
 
   final BreakPlannerViewState state;
   final VoidCallback onSkipToday;
@@ -302,12 +305,10 @@ class _NextBreakCard extends StatelessWidget {
                   hasNext
                       ? _formatCountdown(next.scheduledAt.difference(state.now))
                       : 'No breaks planned',
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      )
-                      .tabular,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ).tabular,
                 ),
                 const SizedBox(height: 6),
                 Text(

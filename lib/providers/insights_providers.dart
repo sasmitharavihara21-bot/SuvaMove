@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/data/local/app_database.dart';
+import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/domain/models/domain_records.dart';
 import 'package:suvamove/domain/models/insights_models.dart';
 import 'package:suvamove/domain/services/break_scheduler.dart';
+import 'package:suvamove/domain/services/insights_e7_service.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
@@ -177,6 +179,140 @@ final breakInsightProvider = Provider<AsyncValue<BreakInsight>>((ref) {
       now: now,
     ),
   );
+});
+
+/// Provides the pure-Dart [InsightsE7Service].
+final insightsE7ServiceProvider = Provider<InsightsE7Service>(
+  (_) => const InsightsE7Service(),
+);
+
+/// Holds the active month `(year, month)` displayed by [SuvaPainCalendar].
+class CalendarMonthNotifier extends Notifier<({int year, int month})> {
+  @override
+  ({int year, int month}) build() {
+    final localNow = ref.read(clockProvider)().toLocal();
+    return (year: localNow.year, month: localNow.month);
+  }
+
+  /// Navigates one month back.
+  void previousMonth() {
+    final cur = state;
+    if (cur.month == 1) {
+      state = (year: cur.year - 1, month: 12);
+    } else {
+      state = (year: cur.year, month: cur.month - 1);
+    }
+  }
+
+  /// Navigates one month forward, capped at the current local month.
+  void nextMonth() {
+    final localNow = ref.read(clockProvider)().toLocal();
+    final cur = state;
+    if (cur.year > localNow.year ||
+        (cur.year == localNow.year && cur.month >= localNow.month)) {
+      return;
+    }
+    if (cur.month == 12) {
+      state = (year: cur.year + 1, month: 1);
+    } else {
+      state = (year: cur.year, month: cur.month + 1);
+    }
+  }
+}
+
+/// Provides the selected calendar `(year, month)`.
+final calendarMonthProvider =
+    NotifierProvider<CalendarMonthNotifier, ({int year, int month})>(
+  CalendarMonthNotifier.new,
+);
+
+List<CalendarPainInput> _toCalendarPainInputs(List<PainEntry> entries) {
+  return entries
+      .map(
+        (e) => CalendarPainInput(
+          id: e.id,
+          bodyArea: e.bodyArea,
+          painLevel: e.painLevel,
+          painType: e.painType,
+          triggers: PainTrigger.decodeJsonList(e.triggersJson),
+          loggedAt: e.loggedAt,
+        ),
+      )
+      .toList();
+}
+
+List<CalendarSessionInput> _toCalendarSessionInputs(
+  List<SessionLog> sessions,
+  Map<String, String> routineNames,
+) {
+  return sessions
+      .map(
+        (s) => CalendarSessionInput(
+          id: s.id,
+          title: s.routineId != null
+              ? (routineNames[s.routineId!] ?? 'Guided session')
+              : 'Quick Reset',
+          bodyArea: s.bodyArea,
+          startedAt: s.startedAt,
+          completedAt: s.completedAt,
+        ),
+      )
+      .toList();
+}
+
+/// Computes the [CalendarMonthGrid] for the active month and area filter.
+final insightsCalendarGridProvider = Provider<CalendarMonthGrid>((ref) {
+  final monthState = ref.watch(calendarMonthProvider);
+  final filter = ref.watch(insightsFilterProvider);
+  final painEntries = ref.watch(insightsPainEntriesProvider).asData?.value ??
+      const <PainEntry>[];
+  final sessions = ref.watch(sessionsProvider).asData?.value ??
+      const <SessionLog>[];
+  final routines = ref.watch(routineLibraryProvider).asData?.value ?? const [];
+  final routineNames = <String, String>{
+    for (final r in routines) r.id: r.name,
+  };
+
+  return ref.watch(insightsE7ServiceProvider).buildMonthGrid(
+        year: monthState.year,
+        month: monthState.month,
+        entries: _toCalendarPainInputs(painEntries),
+        sessions: _toCalendarSessionInputs(sessions, routineNames),
+        selectedArea: filter.selectedArea,
+      );
+});
+
+/// Computes up to 3 common trigger correlations meeting thresholds.
+final commonTriggersProvider = Provider<List<TriggerCorrelationItem>>((ref) {
+  final filter = ref.watch(insightsFilterProvider);
+  final painEntries = ref.watch(insightsPainEntriesProvider).asData?.value ??
+      const <PainEntry>[];
+
+  return ref.watch(insightsE7ServiceProvider).computeCommonTriggers(
+        _toCalendarPainInputs(painEntries),
+        selectedArea: filter.selectedArea,
+      );
+});
+
+/// Computes the `"This week"` recap summary.
+final weeklyRecapProvider = Provider<WeeklyRecapSummary>((ref) {
+  final filter = ref.watch(insightsFilterProvider);
+  final painEntries = ref.watch(insightsPainEntriesProvider).asData?.value ??
+      const <PainEntry>[];
+  final sessions = ref.watch(sessionsProvider).asData?.value ??
+      const <SessionLog>[];
+  final routines = ref.watch(routineLibraryProvider).asData?.value ?? const [];
+  final routineNames = <String, String>{
+    for (final r in routines) r.id: r.name,
+  };
+  final now = ref.watch(clockProvider)();
+
+  return ref.watch(insightsE7ServiceProvider).buildWeeklyRecap(
+        entries: _toCalendarPainInputs(painEntries),
+        sessions: _toCalendarSessionInputs(sessions, routineNames),
+        now: now,
+        selectedArea: filter.selectedArea,
+      );
 });
 
 /// Combines pain logs, sessions, routines, and break schedules into a live

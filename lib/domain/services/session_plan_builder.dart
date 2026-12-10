@@ -17,6 +17,29 @@ class SessionPlanBuilder {
     'legs': ['lowerBack', 'upperBack', 'shoulders', 'neck', 'wrists'],
   };
 
+  /// Splits any one-sided step (`oneSideTwice` or `alternate`) into
+  /// `"Left side"` and `"Right side"` halves, preserving total step count logic.
+  static List<SessionStep> expandSides(List<SessionStep> steps) {
+    final expanded = <SessionStep>[];
+    for (final step in steps) {
+      if (step.sideLabel == null &&
+          (step.sidesMode == 'oneSideTwice' || step.sidesMode == 'alternate')) {
+        final leftSeconds = (step.durationSeconds ~/ 2).clamp(5, 600);
+        final rightSeconds =
+            (step.durationSeconds - leftSeconds).clamp(5, 600);
+        expanded.add(
+          step.copyWith(durationSeconds: leftSeconds, sideLabel: 'Left side'),
+        );
+        expanded.add(
+          step.copyWith(durationSeconds: rightSeconds, sideLabel: 'Right side'),
+        );
+      } else {
+        expanded.add(step);
+      }
+    }
+    return expanded;
+  }
+
   /// Builds a [SessionPlan] from an existing routine and its ordered steps.
   SessionPlan fromRoutine({
     required String routineId,
@@ -28,8 +51,27 @@ class SessionPlanBuilder {
       title: title,
       bodyArea: bodyArea,
       routineId: routineId,
-      steps: List<SessionStep>.unmodifiable(steps),
+      steps: List<SessionStep>.unmodifiable(expandSides(steps)),
     );
+  }
+
+  /// Builds up to 60 seconds of repeated steps from [plan] for the
+  /// `"Add 1 minute"` completion action.
+  List<SessionStep> buildOneMinuteExtension(SessionPlan plan) {
+    if (plan.steps.isEmpty) return const [];
+    final extra = <SessionStep>[];
+    var remaining = 60;
+    var index = 0;
+    while (remaining > 0) {
+      final source = plan.steps[index % plan.steps.length];
+      final take = source.durationSeconds <= remaining
+          ? source.durationSeconds
+          : remaining;
+      extra.add(source.copyWith(durationSeconds: take));
+      remaining -= take;
+      index++;
+    }
+    return List<SessionStep>.unmodifiable(extra);
   }
 
   /// Builds an auto 3-minute (150–210 s) Quick Reset plan for [area] from
@@ -61,6 +103,7 @@ class SessionPlanBuilder {
               illustrationKey: ex.illustrationKey,
               safetyNote: ex.safetyNote,
               durationSeconds: 30,
+              sidesMode: ex.sidesMode,
             ),
           );
         }
@@ -82,6 +125,7 @@ class SessionPlanBuilder {
               illustrationKey: ex.illustrationKey,
               safetyNote: ex.safetyNote,
               durationSeconds: 30,
+              sidesMode: ex.sidesMode,
             ),
           );
         }
@@ -93,7 +137,7 @@ class SessionPlanBuilder {
       title: 'Quick Reset · $areaLabel',
       bodyArea: area,
       routineId: null,
-      steps: List<SessionStep>.unmodifiable(picked),
+      steps: List<SessionStep>.unmodifiable(expandSides(picked)),
     );
   }
 

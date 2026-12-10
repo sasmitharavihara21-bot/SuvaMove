@@ -10,6 +10,14 @@ class NoOpBreakReminderService implements BreakReminderService {
   Future<Result<void>> reschedule() async => const Success(null);
 
   @override
+  Future<Result<void>> rescheduleDailyCheckIn({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async =>
+      const Success(null);
+
+  @override
   Future<Result<void>> cancelAll() async => const Success(null);
 }
 

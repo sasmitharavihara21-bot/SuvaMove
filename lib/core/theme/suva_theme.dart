@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:suvamove/core/theme/suva_page_transitions.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 
 /// Theme extension providing pain-scale colour tokens and helper methods
 /// for mild (0-3), moderate (4-6), and strong (7-10) pain levels.
@@ -175,6 +177,7 @@ abstract final class SuvaTheme {
       scaffoldBackgroundColor: scaffoldBackground,
     );
 
+    const tokens = SuvaTokens.standard;
     final textTheme = _nunitoTextTheme()
         .merge(base.textTheme)
         .apply(
@@ -184,11 +187,21 @@ abstract final class SuvaTheme {
 
     return base.copyWith(
       textTheme: textTheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SuvaSlidePageTransitionsBuilder(),
+          TargetPlatform.iOS: SuvaSlidePageTransitionsBuilder(),
+          TargetPlatform.windows: SuvaSlidePageTransitionsBuilder(),
+          TargetPlatform.linux: SuvaSlidePageTransitionsBuilder(),
+          TargetPlatform.macOS: SuvaSlidePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: SuvaSlidePageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scaffoldBackground,
         foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
+        elevation: tokens.elevationNone,
+        scrolledUnderElevation: tokens.elevationNone,
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
@@ -196,15 +209,30 @@ abstract final class SuvaTheme {
       ),
       cardTheme: CardThemeData(
         color: cardColor,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        elevation: tokens.elevationNone,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+        ),
         margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+        ),
+        elevation: tokens.elevationMid,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w800,
+        ),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
+          minimumSize: Size(tokens.minTouchTarget, 52),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
           ),
           textStyle: textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w800,
@@ -213,14 +241,16 @@ abstract final class SuvaTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: Size(tokens.minTouchTarget, tokens.minTouchTarget),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: TextButton.styleFrom(
+          minimumSize: Size(tokens.minTouchTarget, tokens.minTouchTarget),
+        ),
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: const StadiumBorder(),
@@ -238,52 +268,100 @@ abstract final class SuvaTheme {
           fontWeight: FontWeight.w600,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
           borderSide: BorderSide(color: colorScheme.error, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
           borderSide: BorderSide(color: colorScheme.error, width: 2),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        elevation: tokens.elevationMid,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
+        ),
       ),
-      extensions: [painScaleColors],
+      extensions: [painScaleColors, tokens],
     );
   }
 
   static TextTheme _nunitoTextTheme() {
     final gf = GoogleFonts.nunitoTextTheme();
     return TextTheme(
-      displayLarge: gf.displayLarge?.copyWith(fontWeight: FontWeight.w800),
-      displayMedium: gf.displayMedium?.copyWith(fontWeight: FontWeight.w800),
-      displaySmall: gf.displaySmall?.copyWith(fontWeight: FontWeight.w800),
-      headlineLarge: gf.headlineLarge?.copyWith(fontWeight: FontWeight.w800),
-      headlineMedium: gf.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-      headlineSmall: gf.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-      titleLarge: gf.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-      titleMedium: gf.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-      titleSmall: gf.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-      bodyLarge: gf.bodyLarge?.copyWith(fontWeight: FontWeight.w400),
-      bodyMedium: gf.bodyMedium?.copyWith(fontWeight: FontWeight.w400),
-      bodySmall: gf.bodySmall?.copyWith(fontWeight: FontWeight.w400),
-      labelLarge: gf.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-      labelMedium: gf.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-      labelSmall: gf.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+      displayLarge: gf.displayLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.15,
+      ),
+      displayMedium: gf.displayMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+      ),
+      displaySmall: gf.displaySmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+      ),
+      headlineLarge: gf.headlineLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+      ),
+      headlineMedium: gf.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.25,
+      ),
+      headlineSmall: gf.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.25,
+      ),
+      titleLarge: gf.titleLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+      ),
+      titleMedium: gf.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        height: 1.3,
+      ),
+      titleSmall: gf.titleSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.35,
+      ),
+      bodyLarge: gf.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+      ),
+      bodyMedium: gf.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+      ),
+      bodySmall: gf.bodySmall?.copyWith(
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+      ),
+      labelLarge: gf.labelLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        height: 1.25,
+      ),
+      labelMedium: gf.labelMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
+      labelSmall: gf.labelSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
     );
   }
 }

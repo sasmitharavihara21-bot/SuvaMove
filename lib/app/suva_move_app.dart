@@ -11,8 +11,11 @@ import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/seed_service.dart';
 import 'package:suvamove/data/remote/auth_data_source.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
+import 'package:suvamove/domain/services/break_notification_planner.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
+import 'package:suvamove/providers/daily_checkin_provider.dart';
+import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/seed_provider.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
@@ -28,8 +31,8 @@ class SuvaMoveApp extends ConsumerStatefulWidget {
 
 class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
     with WidgetsBindingObserver {
-  StreamSubscription<String>? _tapSub;
-  String? _pendingLaunchRoutineId;
+  StreamSubscription<NotificationTapTarget>? _tapSub;
+  NotificationTapTarget? _pendingLaunchTarget;
 
   @override
   void initState() {
@@ -41,13 +44,13 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
   Future<void> _initNotifications() async {
     final service = ref.read(notificationServiceProvider);
     await service.initialize();
-    _tapSub = service.tapRoutineIds.listen(_handleNotificationRoutineId);
+    _tapSub = service.tapTargets.listen(_handleNotificationTarget);
 
-    final launchRes = await service.consumeLaunchRoutineId();
+    final launchRes = await service.consumeLaunchTarget();
     launchRes.fold(
-      onSuccess: (routineId) {
-        if (routineId != null) {
-          _pendingLaunchRoutineId = routineId;
+      onSuccess: (target) {
+        if (target != null) {
+          _pendingLaunchTarget = target;
           _tryConsumePendingLaunchRoute();
         }
       },
@@ -55,34 +58,44 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
     );
   }
 
-  void _handleNotificationRoutineId(String routineId) {
+  void _handleNotificationTarget(NotificationTapTarget target) {
     final user = ref.read(authStateProvider).asData?.value;
     final profile = ref.read(userProfileProvider).asData?.value;
-    final route = NotificationService.resolveRouteForRoutineId(
-      routineId: routineId,
+    final route = NotificationService.resolveRouteForTarget(
+      target: target,
       isSignedIn: user != null,
       hasAcceptedDisclaimer: profile?.disclaimerAcceptedAt != null,
     );
     if (route != null) {
-      ref.read(routerProvider).push(route);
+      if (target.isDailyCheckIn) {
+        ref.read(highlightTodayCardProvider.notifier).highlight();
+        ref.read(routerProvider).go(route);
+      } else {
+        ref.read(routerProvider).push(route);
+      }
     }
   }
 
   void _tryConsumePendingLaunchRoute() {
-    final pending = _pendingLaunchRoutineId;
+    final pending = _pendingLaunchTarget;
     if (pending == null) return;
     final user = ref.read(authStateProvider).asData?.value;
     final profile = ref.read(userProfileProvider).asData?.value;
-    final route = NotificationService.resolveRouteForRoutineId(
-      routineId: pending,
+    final route = NotificationService.resolveRouteForTarget(
+      target: pending,
       isSignedIn: user != null,
       hasAcceptedDisclaimer: profile?.disclaimerAcceptedAt != null,
     );
     if (route != null) {
-      _pendingLaunchRoutineId = null;
+      _pendingLaunchTarget = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          ref.read(routerProvider).push(route);
+          if (pending.isDailyCheckIn) {
+            ref.read(highlightTodayCardProvider.notifier).highlight();
+            ref.read(routerProvider).go(route);
+          } else {
+            ref.read(routerProvider).push(route);
+          }
         }
       });
     }
@@ -94,6 +107,7 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
       ref.read(notificationPermissionProvider.notifier).refresh();
       if (ref.read(authStateProvider).asData?.value != null) {
         ref.read(breakReminderServiceProvider).reschedule();
+        ref.read(dailyCheckInProvider.notifier).syncSchedule();
       }
     }
   }
@@ -125,9 +139,10 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
       if (nextUser != null && nextUser.uid != prevUid) {
         syncService.start(nextUser.uid);
         reminders.reschedule();
+        ref.read(dailyCheckInProvider.notifier).syncSchedule();
         _tryConsumePendingLaunchRoute();
       } else if (nextUser == null && prevUid != null) {
-        _pendingLaunchRoutineId = null;
+        _pendingLaunchTarget = null;
         syncService.stop();
         reminders.cancelAll();
       }
@@ -159,6 +174,7 @@ class _SuvaMoveAppState extends ConsumerState<SuvaMoveApp>
       }
     });
 
+    ref.watch(hapticsEnabledProvider);
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(routerProvider);
 

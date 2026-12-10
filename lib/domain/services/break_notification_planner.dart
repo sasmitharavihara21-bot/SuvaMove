@@ -2,6 +2,24 @@ import 'dart:convert';
 
 import 'package:suvamove/domain/services/break_scheduler.dart';
 
+/// Target resolved from a notification tap or action payload.
+class NotificationTapTarget {
+  /// Creates a [NotificationTapTarget].
+  const NotificationTapTarget({
+    required this.type,
+    this.routineId,
+  });
+
+  /// Payload type: `'break'` or `'daily_checkin'`.
+  final String type;
+
+  /// Target routine ID or `'quick-reset'` for `'break'` notifications.
+  final String? routineId;
+
+  /// Whether this tap came from the daily check-in reminder.
+  bool get isDailyCheckIn => type == 'daily_checkin';
+}
+
 /// A single planned local break notification ready for OS scheduling.
 class PlannedBreakNotification {
   /// Creates a [PlannedBreakNotification].
@@ -46,6 +64,18 @@ class BreakNotificationPlanner {
 
   /// Planning lookahead window.
   static const Duration lookahead = Duration(hours: 48);
+
+  /// Start of reserved notification ID range (never used by break schedules).
+  static const int reservedMinId = 900000;
+
+  /// End of reserved notification ID range (never used by break schedules).
+  static const int reservedMaxId = 900999;
+
+  /// Reserved notification ID for the daily check-in reminder.
+  static const int dailyCheckInNotificationId = 900001;
+
+  /// Reserved notification ID for "Snooze 10 min".
+  static const int snoozeNotificationId = 900100;
 
   static const List<String> _titles = [
     'Time to move',
@@ -134,25 +164,56 @@ class BreakNotificationPlanner {
       hash = (hash * 0x01000193) & 0xFFFFFFFF;
     }
     final positive = hash & 0x7FFFFFFF;
-    return positive == 0 ? 1 : positive;
+    var id = positive == 0 ? 1 : positive;
+    if (id >= reservedMinId && id <= reservedMaxId) {
+      id += (reservedMaxId - reservedMinId) + 1;
+    }
+    return id;
   }
 
-  /// Extracts the target session route ID (`routineId` or `'quick-reset'`)
-  /// from a notification [payload], or returns `null` if invalid.
-  static String? parseRoutineIdFromPayload(String? payload) {
+  /// Computes the next local [DateTime] for a daily check-in at [hour]:[minute].
+  static DateTime nextDailyCheckInTime(DateTime now, int hour, int minute) {
+    final local = now.toLocal();
+    final candidate = DateTime(local.year, local.month, local.day, hour, minute);
+    if (candidate.isAfter(local)) {
+      return candidate;
+    }
+    return candidate.add(const Duration(days: 1));
+  }
+
+  /// JSON payload for the daily check-in notification.
+  static String dailyCheckInPayload() =>
+      jsonEncode({'type': 'daily_checkin'});
+
+  /// Parses a notification [payload] into a [NotificationTapTarget], or
+  /// returns `null` if invalid.
+  static NotificationTapTarget? parseTapTarget(String? payload) {
     if (payload == null || payload.isEmpty) return null;
     try {
       final decoded = jsonDecode(payload);
       if (decoded is Map<String, dynamic>) {
+        final type = decoded['type'];
+        if (type == 'daily_checkin') {
+          return const NotificationTapTarget(type: 'daily_checkin');
+        }
         final routineId = decoded['routineId'];
         if (routineId is String && routineId.isNotEmpty) {
-          return routineId;
+          return NotificationTapTarget(
+            type: type is String ? type : 'break',
+            routineId: routineId,
+          );
         }
       }
     } catch (_) {
       // Ignore malformed payloads.
     }
     return null;
+  }
+
+  /// Extracts the target session route ID (`routineId` or `'quick-reset'`)
+  /// from a notification [payload], or returns `null` if invalid.
+  static String? parseRoutineIdFromPayload(String? payload) {
+    return parseTapTarget(payload)?.routineId;
   }
 }
 

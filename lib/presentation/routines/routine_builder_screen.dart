@@ -3,8 +3,10 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/widgets/exercise_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/domain/models/routine_draft.dart';
@@ -160,15 +162,16 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
       res.fold(
         onSuccess: (savedId) {
           navigated = true;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Routine saved')));
+          showSuvaSuccessSnackBar(context, 'Routine saved');
           if (_isEdit) {
             if (context.canPop()) context.pop();
           } else {
             context.pushReplacement('/routine/$savedId');
           }
         },
-        onFailure: (_) {},
+        onFailure: (_) {
+          AppHaptics.warning();
+        },
       );
     } finally {
       if (mounted && !navigated) {
@@ -222,8 +225,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
         );
       },
       onFailure: (failure) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(failure.message)));
+        showSuvaErrorSnackBar(context, failure.message);
       },
     );
   }

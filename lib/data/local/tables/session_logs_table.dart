@@ -34,6 +34,9 @@ class SessionLogs extends Table with SyncColumns {
   /// Total number of exercises in the session.
   IntColumn get exercisesTotal => integer()();
 
+  /// Optional JSON-encoded list of skipped exercise IDs.
+  TextColumn get skippedJson => text().nullable()();
+
   @override
   List<String> get customConstraints => [
         'CHECK (pain_before BETWEEN 0 AND 10)',

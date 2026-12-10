@@ -4,12 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/animated_list_item.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/exercise_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
+import 'package:suvamove/domain/services/routine_discovery_service.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/routine_library_providers.dart';
@@ -49,6 +55,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
   }
 
   Future<void> _toggleFavourite(String routineId, bool currentlyFav) async {
+    AppHaptics.selection();
     setState(() => _optimisticFavourites[routineId] = !currentlyFav);
     final res = await ref
         .read(favouriteCommandProvider.notifier)
@@ -62,8 +69,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
       },
       onFailure: (failure) {
         setState(() => _optimisticFavourites.remove(routineId));
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(failure.message)));
+        showSuvaErrorSnackBar(context, failure.message);
       },
     );
   }
@@ -73,6 +79,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
     var bucket = current.durationBucket;
     var level = current.level;
     var favOnly = current.favouritesOnly;
+    var sortOrder = current.sortOrder;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -104,6 +111,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                               bucket = RoutineDurationBucket.all;
                               level = null;
                               favOnly = false;
+                              sortOrder = RoutineSortOrder.recommended;
                             });
                           },
                           child: const Text('Clear all'),
@@ -111,6 +119,21 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    Text('Sort by', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: RoutineSortOrder.values.map((s) {
+                        return ChoiceChip(
+                          label: Text(s.label),
+                          selected: sortOrder == s,
+                          onSelected: (_) =>
+                              setSheetState(() => sortOrder = s),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
                     Text('Duration', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     Wrap(
@@ -162,6 +185,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                               durationBucket: bucket,
                               level: level,
                               favouritesOnly: favOnly,
+                              sortOrder: sortOrder,
                             );
                         Navigator.of(sheetContext).pop();
                       },
@@ -190,6 +214,9 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
     final filteredAsync = ref.watch(filteredRoutinesProvider);
     final favouriteIds = ref.watch(favouriteIdsProvider);
     final durationCalc = ref.watch(routineDurationCalculatorProvider);
+    final forYou = ref.watch(forYouRoutineProvider);
+    final recentRoutines = ref.watch(recentRoutinesProvider);
+    final doneTodayIds = ref.watch(doneTodayRoutineIdsProvider);
 
     return Semantics(
       label: 'Routines library screen',
@@ -245,6 +272,25 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                           onSelected: (_) => ref
                               .read(routineLibraryFilterProvider.notifier)
                               .setTargetArea(area.name),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final qt in RoutineQuickTimeFilter.values) ...[
+                        ChoiceChip(
+                          key: ValueKey('quick_time_${qt.name}'),
+                          label: Text(qt.label),
+                          selected: filter.quickTimeFilter == qt,
+                          onSelected: (selected) => ref
+                              .read(routineLibraryFilterProvider.notifier)
+                              .setQuickTime(selected ? qt : null),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -340,6 +386,7 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                     filter.tab == RoutineLibraryTab.myRoutines) {
                   return EmptyState(
                     icon: Icons.self_improvement,
+                    illustration: EmptyIllustrationKind.noRoutines,
                     title: 'Build your first routine',
                     message: 'Combine your favourite exercises into a personalised daily flow.',
                     actionLabel: 'New routine',
@@ -365,15 +412,46 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                   );
                 }
 
+                final showDiscoveryRows =
+                    !filter.hasAnyFilter &&
+                    filter.tab == RoutineLibraryTab.presets;
+                final headerItems = <Widget>[
+                  if (showDiscoveryRows && forYou != null)
+                    _ForYouSection(
+                      summary: forYou.summary,
+                      reason: forYou.reason,
+                      durationLabel: durationCalc.formatDuration(
+                        forYou.summary.totalDurationSeconds,
+                      ),
+                      isDoneToday: doneTodayIds.contains(
+                        forYou.summary.routine.id,
+                      ),
+                      onTap: () => context.push(
+                        '/routine/${forYou.summary.routine.id}',
+                      ),
+                    ),
+                  if (showDiscoveryRows && recentRoutines.isNotEmpty)
+                    _RecentlyUsedSection(
+                      routines: recentRoutines,
+                      doneTodayIds: doneTodayIds,
+                      formatDuration: durationCalc.formatDuration,
+                      onTapRoutine: (id) => context.push('/routine/$id'),
+                    ),
+                ];
+
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                  itemCount: items.length,
+                  itemCount: headerItems.length + items.length,
                   itemBuilder: (context, index) {
-                    final summary = items[index];
+                    if (index < headerItems.length) {
+                      return headerItems[index];
+                    }
+                    final summary = items[index - headerItems.length];
                     final routine = summary.routine;
                     final isFav =
                         _optimisticFavourites[routine.id] ??
                         favouriteIds.contains(routine.id);
+                    final isDoneToday = doneTodayIds.contains(routine.id);
                     final areaLabel = BodyArea.fromString(routine.targetArea)
                         .label;
                     final levelLabel = Difficulty.fromString(routine.level)
@@ -382,115 +460,124 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                       summary.totalDurationSeconds,
                     );
 
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(24),
-                          onTap: () => context.push('/routine/${routine.id}'),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                ExerciseIllustration(
-                                  illustrationKey:
-                                      summary.firstIllustrationKey ??
-                                      'neck_chin_tuck',
-                                  exerciseName: routine.name,
-                                  size: 68,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              routine.name,
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w800,
+                    return AnimatedListItem(
+                      key: ValueKey('routine_item_${routine.id}'),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => context.push('/routine/${routine.id}'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  ExerciseIllustration(
+                                    illustrationKey:
+                                        summary.firstIllustrationKey ??
+                                        'neck_chin_tuck',
+                                    exerciseName: routine.name,
+                                    size: 68,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 4,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  routine.name,
+                                                  style: theme
+                                                      .textTheme
+                                                      .titleMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                      ),
+                                                ),
+                                                if (!routine.isPreset)
+                                                  _RoutineBadge(
+                                                    label: 'Custom',
+                                                    backgroundColor: theme
+                                                        .colorScheme
+                                                        .secondaryContainer,
                                                   ),
+                                                if (isDoneToday)
+                                                  _RoutineBadge(
+                                                    label: 'Done today',
+                                                    icon: Icons
+                                                        .check_circle_outline,
+                                                    backgroundColor: theme
+                                                        .colorScheme
+                                                        .primaryContainer,
+                                                  ),
+                                              ],
                                             ),
-                                          ),
-                                          if (!routine.isPreset)
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$areaLabel · $durationLabel · $levelLabel',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
                                                 color: theme
                                                     .colorScheme
-                                                    .secondaryContainer,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                'Custom',
-                                                style: theme
-                                                    .textTheme
-                                                    .labelSmall
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$areaLabel · $durationLabel · $levelLabel',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${summary.exerciseCount} exercises',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Semantics(
-                                  container: true,
-                                  excludeSemantics: true,
-                                  label: isFav
-                                      ? 'Remove from favourites'
-                                      : 'Add to favourites',
-                                  button: true,
-                                  child: IconButton(
-                                    constraints: const BoxConstraints(
-                                      minWidth: 48,
-                                      minHeight: 48,
-                                    ),
-                                    onPressed: () =>
-                                        _toggleFavourite(routine.id, isFav),
-                                    icon: Icon(
-                                      isFav
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      color: isFav
-                                          ? SuvaTheme.coral
-                                          : theme.colorScheme.onSurfaceVariant,
+                                                    .onSurfaceVariant,
+                                              )
+                                              .tabular,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${summary.exerciseCount} exercises',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              )
+                                              .tabular,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                              ],
+                                  Semantics(
+                                    container: true,
+                                    excludeSemantics: true,
+                                    label: isFav
+                                        ? 'Remove from favourites'
+                                        : 'Add to favourites',
+                                    button: true,
+                                    child: IconButton(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      onPressed: () =>
+                                          _toggleFavourite(routine.id, isFav),
+                                      icon: Icon(
+                                        isFav
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
+                                        color: isFav
+                                            ? SuvaTheme.coral
+                                            : theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -499,6 +586,241 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                   },
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoutineBadge extends StatelessWidget {
+  const _RoutineBadge({
+    required this.label,
+    required this.backgroundColor,
+    this.icon,
+  });
+
+  final String label;
+  final Color backgroundColor;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForYouSection extends StatelessWidget {
+  const _ForYouSection({
+    required this.summary,
+    required this.reason,
+    required this.durationLabel,
+    required this.isDoneToday,
+    required this.onTap,
+  });
+
+  final RoutineSummary summary;
+  final String reason;
+  final String durationLabel;
+  final bool isDoneToday;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final areaLabel = BodyArea.fromString(summary.routine.targetArea).label;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'For you',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Card(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    ExerciseIllustration(
+                      illustrationKey:
+                          summary.firstIllustrationKey ?? 'neck_chin_tuck',
+                      exerciseName: summary.routine.name,
+                      size: 56,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                summary.routine.name,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (isDoneToday)
+                                _RoutineBadge(
+                                  label: 'Done today',
+                                  icon: Icons.check_circle_outline,
+                                  backgroundColor:
+                                      theme.colorScheme.primaryContainer,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            reason,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$durationLabel · $areaLabel',
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                )
+                                .tabular,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentlyUsedSection extends StatelessWidget {
+  const _RecentlyUsedSection({
+    required this.routines,
+    required this.doneTodayIds,
+    required this.formatDuration,
+    required this.onTapRoutine,
+  });
+
+  final List<RoutineSummary> routines;
+  final Set<String> doneTodayIds;
+  final String Function(int seconds) formatDuration;
+  final ValueChanged<String> onTapRoutine;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final cardWidth = textScale > 1.3 ? 260.0 : 172.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Recently used',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final summary in routines) ...[
+                  SizedBox(
+                    width: cardWidth,
+                    child: Card(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => onTapRoutine(summary.routine.id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                summary.routine.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${formatDuration(summary.totalDurationSeconds)} · ${BodyArea.fromString(summary.routine.targetArea).label}',
+                                style: theme.textTheme.labelSmall
+                                    ?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    )
+                                    .tabular,
+                              ),
+                              if (doneTodayIds.contains(summary.routine.id)) ...[
+                                const SizedBox(height: 6),
+                                _RoutineBadge(
+                                  label: 'Done today',
+                                  icon: Icons.check_circle_outline,
+                                  backgroundColor:
+                                      theme.colorScheme.primaryContainer,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
             ),
           ),
         ],

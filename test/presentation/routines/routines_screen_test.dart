@@ -71,6 +71,9 @@ void main() {
           routineSummariesProvider.overrideWith((ref) => Stream.value([presetNeck])),
           favouritesProvider.overrideWith((ref, t) => Stream.value(const [])),
           favouriteRepositoryProvider.overrideWithValue(mockFav),
+          sessionsProvider.overrideWith((ref) => Stream.value(const [])),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          profileProvider.overrideWith((ref) => Stream.value(null)),
         ],
         child: MaterialApp.router(
           theme: SuvaTheme.light(),
@@ -120,6 +123,9 @@ void main() {
         overrides: [
           routineSummariesProvider.overrideWith((ref) => Stream.value([presetNeck])),
           favouritesProvider.overrideWith((ref, t) => Stream.value(const [])),
+          sessionsProvider.overrideWith((ref) => Stream.value(const [])),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          profileProvider.overrideWith((ref) => Stream.value(null)),
         ],
         child: MaterialApp(
           theme: SuvaTheme.light(),
@@ -142,6 +148,9 @@ void main() {
             (ref) => Stream.error(const NetworkFailure()),
           ),
           favouritesProvider.overrideWith((ref, t) => Stream.value(const [])),
+          sessionsProvider.overrideWith((ref) => Stream.value(const [])),
+          painEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+          profileProvider.overrideWith((ref) => Stream.value(null)),
         ],
         child: MaterialApp(
           theme: SuvaTheme.light(),

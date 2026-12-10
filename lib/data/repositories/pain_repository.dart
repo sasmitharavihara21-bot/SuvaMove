@@ -7,6 +7,7 @@ import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/daos/pain_dao.dart';
 import 'package:suvamove/data/local/tables/sync_columns.dart';
 import 'package:suvamove/data/repositories/sync_requester.dart';
+import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:uuid/uuid.dart';
 
 /// Offline-first repository for user pain check-ins backed by [PainDao].
@@ -92,6 +93,7 @@ class PainRepository {
     required int painLevel,
     required String painType,
     String? note,
+    List<String> triggers = const [],
     DateTime? loggedAt,
   }) async {
     final uid = _uid();
@@ -105,10 +107,13 @@ class PainRepository {
       painLevel: painLevel,
       painType: painType,
       note: note,
+      triggers: triggers,
       loggedAt: effectiveLoggedAt,
       now: now,
     );
     if (validation != null) return Failure(validation);
+
+    final normalizedTriggers = _normalizeTriggers(triggers);
 
     try {
       final id = uuid.v4();
@@ -127,6 +132,7 @@ class PainRepository {
           note: Value(
             (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
           ),
+          triggersJson: Value(PainTrigger.encodeJsonList(normalizedTriggers)),
           loggedAt: effectiveLoggedAt,
         ),
       );
@@ -145,6 +151,7 @@ class PainRepository {
     required int painLevel,
     required String painType,
     String? note,
+    List<String> triggers = const [],
     DateTime? loggedAt,
   }) async {
     final uid = _uid();
@@ -158,10 +165,13 @@ class PainRepository {
       painLevel: painLevel,
       painType: painType,
       note: note,
+      triggers: triggers,
       loggedAt: effectiveLoggedAt,
       now: now,
     );
     if (validation != null) return Failure(validation);
+
+    final normalizedTriggers = _normalizeTriggers(triggers);
 
     try {
       final trimmedNote = note?.trim();
@@ -175,6 +185,7 @@ class PainRepository {
           note: Value(
             (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
           ),
+          triggersJson: Value(PainTrigger.encodeJsonList(normalizedTriggers)),
           loggedAt: Value(effectiveLoggedAt),
         ),
       );
@@ -209,12 +220,24 @@ class PainRepository {
     }
   }
 
+  List<String> _normalizeTriggers(List<String> raw) {
+    final result = <String>[];
+    for (final item in raw) {
+      final parsed = PainTrigger.tryParse(item);
+      if (parsed != null && !result.contains(parsed.key)) {
+        result.add(parsed.key);
+      }
+    }
+    return result;
+  }
+
   ValidationFailure? _validate({
     required String bodyArea,
     required String side,
     required int painLevel,
     required String painType,
     required String? note,
+    required List<String> triggers,
     required DateTime loggedAt,
     required DateTime now,
   }) {
@@ -229,6 +252,21 @@ class PainRepository {
     if (typeErr != null) errors['painType'] = typeErr;
     final noteErr = Validators.notes(note);
     if (noteErr != null) errors['note'] = noteErr;
+
+    final seenTriggers = <String>{};
+    for (final item in triggers) {
+      final parsed = PainTrigger.tryParse(item);
+      if (parsed == null) {
+        errors['triggers'] = 'Invalid trigger tag.';
+        break;
+      }
+      seenTriggers.add(parsed.key);
+    }
+    if (!errors.containsKey('triggers') &&
+        seenTriggers.length > PainTrigger.maxPerEntry) {
+      errors['triggers'] = 'Select up to 3 triggers.';
+    }
+
     if (loggedAt.isAfter(now)) {
       errors['loggedAt'] = 'Logged time cannot be in the future.';
     }

@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/domain/models/insights_models.dart';
 import 'package:suvamove/domain/services/insights_summary_service.dart';
@@ -208,7 +209,7 @@ class _TrendCardState extends State<TrendCard> {
                 _formatHeadline(insight),
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                ),
+                ).tabular,
               ),
               _TrendTag(insight: insight),
             ],
@@ -217,7 +218,7 @@ class _TrendCardState extends State<TrendCard> {
             const SizedBox(height: 4),
             Text(
               '${insight.entryCount} ${insight.entryCount == 1 ? 'check-in' : 'check-ins'} · Range ${insight.lowestLevel}–${insight.highestLevel}',
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.tabular,
             ),
           ],
           const SizedBox(height: 16),

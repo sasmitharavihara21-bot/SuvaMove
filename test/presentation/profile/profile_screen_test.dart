@@ -189,18 +189,26 @@ void main() {
 
     // Blocked permission message + reminders toggle cancels reminders
     await tester.scrollUntilVisible(
-      find.byType(Switch),
+      find.text('Break reminders'),
       150,
       scrollable: scrollable,
       continuous: true,
     );
+    await tester.ensureVisible(
+      find.textContaining('Notifications are currently blocked'),
+    );
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('Notifications are currently blocked'),
       findsOneWidget,
     );
-    await tester.ensureVisible(find.byType(Switch));
+    final remindersSwitch = find.descendant(
+      of: find.bySemanticsLabel('Break reminders'),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(remindersSwitch);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch));
+    await tester.tap(remindersSwitch);
     await tester.pumpAndSettle();
     verify(() => reminderService.cancelAll()).called(1);
 

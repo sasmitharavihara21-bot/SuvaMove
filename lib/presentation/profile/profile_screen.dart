@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:suvamove/core/notifications/notification_gateway.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -15,10 +17,13 @@ import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/presentation/profile/profile_dialogs.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
+import 'package:suvamove/providers/daily_checkin_provider.dart';
 import 'package:suvamove/providers/feature_providers.dart';
+import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/profile_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 import 'package:suvamove/providers/theme_provider.dart';
+import 'package:suvamove/providers/voice_guidance_provider.dart';
 
 /// Profile and Settings screen (`/profile`).
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -75,9 +80,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _showSavedSnack(BuildContext context, [String message = 'Saved']) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showSuvaSuccessSnackBar(context, message);
+  }
+
+  void _showErrorSnack(BuildContext context, String message) {
+    if (!mounted) return;
+    showSuvaErrorSnackBar(context, message);
   }
 
   Future<void> _handleSyncNow() async {
@@ -93,7 +101,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             : 'Synced $total ${total == 1 ? 'change' : 'changes'}';
         _showSavedSnack(context, text);
       },
-      onFailure: (failure) => _showSavedSnack(context, failure.message),
+      onFailure: (failure) => _showErrorSnack(context, failure.message),
     );
   }
 
@@ -166,10 +174,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final authUser = ref.watch(currentUserProvider);
     final profile = ref.watch(profileProvider).asData?.value ??
         ref.watch(userProfileProvider).asData?.value;
     final themeMode = ref.watch(themeModeProvider);
+    final hapticsEnabled = ref.watch(hapticsEnabledProvider);
+    final dailyCheckIn = ref.watch(dailyCheckInProvider);
+    final voiceGuidanceEnabled = ref.watch(voiceGuidanceEnabledProvider);
+    final voiceCountdownEnabled = ref.watch(voiceCountdownEnabledProvider);
     final themePref = themeModeToPrefString(themeMode);
     final syncStatus = ref.watch(syncStatusProvider).asData?.value ??
         const SyncStatus.synced(null);
@@ -356,9 +369,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Appearance', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
+                SizedBox(height: tokens.spaceXs),
                 Text('Theme mode', style: theme.textTheme.bodySmall),
-                const SizedBox(height: 10),
+                SizedBox(height: tokens.spaceSm),
                 SuvaChipGroup<String>(
                   items: _themeModes.map((e) => e.$1).toList(),
                   selected: {themePref},
@@ -372,10 +385,101 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     if (!context.mounted) return;
                     res.fold(
                       onSuccess: (_) => _showSavedSnack(context),
-                      onFailure: (f) => _showSavedSnack(context, f.message),
+                      onFailure: (f) => _showErrorSnack(context, f.message),
                     );
                   },
                 ),
+                Divider(height: tokens.spaceXl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Haptic feedback',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Gentle vibration on sliders and saves',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Haptic feedback',
+                      toggled: hapticsEnabled,
+                      child: SizedBox(
+                        height: tokens.minTouchTarget,
+                        child: Switch(
+                          value: hapticsEnabled,
+                          onChanged: (enabled) => ref
+                              .read(hapticsEnabledProvider.notifier)
+                              .setEnabled(enabled),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Voice guidance',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Voice guidance',
+                      toggled: voiceGuidanceEnabled,
+                      child: SizedBox(
+                        height: tokens.minTouchTarget,
+                        child: Switch(
+                          value: voiceGuidanceEnabled,
+                          onChanged: (enabled) => ref
+                              .read(voiceGuidanceEnabledProvider.notifier)
+                              .setEnabled(enabled),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (voiceGuidanceEnabled) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '3-2-1 countdown voice',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        label: '3-2-1 countdown voice',
+                        toggled: voiceCountdownEnabled,
+                        child: SizedBox(
+                          height: tokens.minTouchTarget,
+                          child: Switch(
+                            value: voiceCountdownEnabled,
+                            onChanged: (enabled) => ref
+                                .read(voiceCountdownEnabledProvider.notifier)
+                                .setEnabled(enabled),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -421,7 +525,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
-                if (remindersEnabled &&
+                if ((remindersEnabled || dailyCheckIn.enabled) &&
                     permissionStatus == NotificationPermissionStatus.denied) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -441,6 +545,107 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: const Text('Open settings'),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Daily check-in',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'How does your body feel today?',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Daily check-in',
+                      toggled: dailyCheckIn.enabled,
+                      child: SizedBox(
+                        height: 48,
+                        child: Switch(
+                          value: dailyCheckIn.enabled,
+                          onChanged: (enabled) async {
+                            if (enabled &&
+                                permissionStatus !=
+                                    NotificationPermissionStatus.granted) {
+                              final allow = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Allow check-in reminders?'),
+                                  content: const Text(
+                                    'SuvaMove uses local notifications to send a gentle daily check-in reminder. Nothing is sent over the network.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(false),
+                                      child: const Text('Not now'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(true),
+                                      child: const Text('Allow'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (allow == true && context.mounted) {
+                                await ref
+                                    .read(
+                                      notificationPermissionProvider.notifier,
+                                    )
+                                    .request();
+                              }
+                            }
+                            await ref
+                                .read(dailyCheckInProvider.notifier)
+                                .setEnabled(enabled);
+                            if (context.mounted) _showSavedSnack(context);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Check-in time',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: dailyCheckIn.timeOfDay,
+                        );
+                        if (picked != null) {
+                          await ref
+                              .read(dailyCheckInProvider.notifier)
+                              .setTime(picked);
+                          if (context.mounted) _showSavedSnack(context);
+                        }
+                      },
+                      child: Text(dailyCheckIn.timeOfDay.format(context)),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -464,15 +669,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Data and sync', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
                 Text(
                   'Last synced: $lastSyncText',
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyMedium?.tabular,
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: tokens.spaceXs),
                 Text(
                   'Pending local changes: $pendingCount',
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyMedium?.tabular,
                 ),
                 if (failedCount > 0) ...[
                   const SizedBox(height: 6),
@@ -481,7 +686,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.error,
                       fontWeight: FontWeight.w700,
-                    ),
+                    ).tabular,
                   ),
                 ],
                 const SizedBox(height: 8),

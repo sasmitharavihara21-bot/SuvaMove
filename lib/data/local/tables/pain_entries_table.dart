@@ -23,6 +23,9 @@ class PainEntries extends Table with SyncColumns {
   /// Optional user notes (up to 300 characters).
   TextColumn get note => text().nullable()();
 
+  /// Optional JSON array of trigger tag keys (up to 3).
+  TextColumn get triggersJson => text().nullable()();
+
   /// Timestamp when the pain check-in occurred.
   DateTimeColumn get loggedAt => dateTime()();
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/domain/models/insights_models.dart';
 
@@ -95,7 +96,7 @@ class _StatTile extends StatelessWidget {
               value,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
-              ),
+              ).tabular,
             ),
             const SizedBox(height: 2),
             Text(label, style: theme.textTheme.bodySmall),

@@ -2,19 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
+import 'package:suvamove/core/widgets/suva_pain_calendar.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
 import 'package:suvamove/domain/models/insights_models.dart';
 import 'package:suvamove/domain/services/insights_summary_service.dart';
+import 'package:suvamove/presentation/insights/widgets/common_triggers_card.dart';
 import 'package:suvamove/presentation/insights/widgets/highlights_card.dart';
 import 'package:suvamove/presentation/insights/widgets/last_session_card.dart';
 import 'package:suvamove/presentation/insights/widgets/routine_effectiveness_card.dart';
 import 'package:suvamove/presentation/insights/widgets/stats_row.dart';
 import 'package:suvamove/presentation/insights/widgets/trend_card.dart';
+import 'package:suvamove/presentation/insights/widgets/weekly_recap_card.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/insights_providers.dart';
+import 'package:suvamove/providers/repository_providers.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 
 /// Recovery Insights screen (`/insights` tab) presenting pain trends,
@@ -74,6 +79,7 @@ class InsightsScreen extends ConsumerWidget {
                 children: [
                   EmptyState(
                     icon: Icons.insights_outlined,
+                    illustration: EmptyIllustrationKind.noInsights,
                     title: 'Log your first pain check-in',
                     message:
                         'Track how your body feels and complete guided sessions to see your recovery trends here.',
@@ -87,6 +93,10 @@ class InsightsScreen extends ConsumerWidget {
 
           final areaOptions = <String>['all', ...summary.loggedAreas];
           final filterNotifier = ref.read(insightsFilterProvider.notifier);
+          final weeklyRecap = ref.watch(weeklyRecapProvider);
+          final calendarGrid = ref.watch(insightsCalendarGridProvider);
+          final commonTriggers = ref.watch(commonTriggersProvider);
+          final now = ref.watch(clockProvider)();
 
           return RefreshIndicator(
             onRefresh: () => ref.read(syncServiceProvider).syncNow(),
@@ -139,6 +149,23 @@ class InsightsScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 TrendCard(summary: summary),
                 const SizedBox(height: 16),
+                if (weeklyRecap.hasEnoughData) ...[
+                  WeeklyRecapCard(recap: weeklyRecap),
+                  const SizedBox(height: 16),
+                ],
+                SuvaPainCalendar(
+                  grid: calendarGrid,
+                  now: now,
+                  onPreviousMonth: () =>
+                      ref.read(calendarMonthProvider.notifier).previousMonth(),
+                  onNextMonth: () =>
+                      ref.read(calendarMonthProvider.notifier).nextMonth(),
+                ),
+                const SizedBox(height: 16),
+                if (commonTriggers.isNotEmpty) ...[
+                  CommonTriggersCard(triggers: commonTriggers),
+                  const SizedBox(height: 16),
+                ],
                 LastSessionCard(
                   lastSession: summary.sessionInsight.lastSession,
                   onTapSession: () {

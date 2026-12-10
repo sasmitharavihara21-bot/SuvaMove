@@ -9,6 +9,8 @@ class ScheduledNotificationCall {
     required this.body,
     required this.when,
     this.payload,
+    this.includeBreakActions = false,
+    this.repeatDaily = false,
   });
 
   final int id;
@@ -16,6 +18,8 @@ class ScheduledNotificationCall {
   final String body;
   final DateTime when;
   final String? payload;
+  final bool includeBreakActions;
+  final bool repeatDaily;
 }
 
 /// In-memory fake [NotificationGateway] for deterministic unit and widget tests.
@@ -60,6 +64,8 @@ class FakeNotificationGateway implements NotificationGateway {
     required String body,
     required DateTime when,
     String? payload,
+    bool includeBreakActions = false,
+    bool repeatDaily = false,
   }) async {
     if (throwOnSchedule) {
       throw StateError('Simulated notification schedule failure');
@@ -70,6 +76,8 @@ class FakeNotificationGateway implements NotificationGateway {
       body: body,
       when: when,
       payload: payload,
+      includeBreakActions: includeBreakActions,
+      repeatDaily: repeatDaily,
     );
   }
 

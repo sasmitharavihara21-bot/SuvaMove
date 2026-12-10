@@ -9,14 +9,22 @@ import 'package:suvamove/core/widgets/suva_step_card.dart';
 import 'package:suvamove/domain/services/session_machine.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/session_providers.dart';
+import 'package:suvamove/providers/voice_guidance_provider.dart';
 
 /// Full-screen, dark-navy guided mobility session player.
 class SessionScreen extends ConsumerStatefulWidget {
   /// Creates a [SessionScreen] for [sessionId] (routine ID or `'quick-reset'`).
-  const SessionScreen({required this.sessionId, super.key});
+  const SessionScreen({
+    required this.sessionId,
+    this.durationScale = 1.0,
+    super.key,
+  });
 
   /// Routine ID or `'quick-reset'`.
   final String sessionId;
+
+  /// Ephemeral duration multiplier for this session only (e.g. `0.75` or `1.0`).
+  final double durationScale;
 
   @override
   ConsumerState<SessionScreen> createState() => _SessionScreenState();
@@ -24,6 +32,10 @@ class SessionScreen extends ConsumerStatefulWidget {
 
 class _SessionScreenState extends ConsumerState<SessionScreen>
     with WidgetsBindingObserver {
+  String get _providerKey => widget.durationScale == 1.0
+      ? widget.sessionId
+      : '${widget.sessionId}?scale=${widget.durationScale}';
+
   @override
   void initState() {
     super.initState();
@@ -41,14 +53,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       ref
-          .read(sessionControllerProvider(widget.sessionId).notifier)
+          .read(sessionControllerProvider(_providerKey).notifier)
           .onAppBackgrounded();
     }
   }
 
   Future<void> _confirmEndSession() async {
     final controller =
-        ref.read(sessionControllerProvider(widget.sessionId).notifier);
+        ref.read(sessionControllerProvider(_providerKey).notifier);
     final shouldEnd = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -83,7 +95,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
 
   @override
   Widget build(BuildContext context) {
-    final sessionAsync = ref.watch(sessionControllerProvider(widget.sessionId));
+    final sessionAsync = ref.watch(sessionControllerProvider(_providerKey));
     final darkTheme = SuvaTheme.dark().copyWith(
       scaffoldBackgroundColor: SuvaTheme.navy,
     );
@@ -99,40 +111,50 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
             ),
           ),
         ),
-        error: (error, _) => Scaffold(
-          backgroundColor: SuvaTheme.navy,
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      color: Colors.white,
-                      size: 48,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Unable to load session',
-                      style: TextStyle(
+        error: (error, stackTrace) {
+          debugPrint('Unable to load session ($_providerKey): $error\n$stackTrace');
+          return Scaffold(
+            backgroundColor: SuvaTheme.navy,
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
                         color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        size: 48,
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    PrimaryButton(
-                      label: 'Go back',
-                      onPressed: _navigateBack,
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Unable to load session',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      PrimaryButton(
+                        label: 'Retry',
+                        onPressed: () => ref.invalidate(
+                          sessionControllerProvider(_providerKey),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SecondaryButton(
+                        label: 'Go back',
+                        onPressed: _navigateBack,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
         data: (uiState) {
           if (uiState.notFound) {
             return Scaffold(
@@ -170,7 +192,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
                   SessionPhase.idle ||
                   SessionPhase.preCheck =>
                     _PreCheckView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onCancel: _navigateBack,
                     ),
@@ -178,14 +200,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
                   SessionPhase.resting ||
                   SessionPhase.paused =>
                     _ActiveSessionView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onClosePressed: _confirmEndSession,
                     ),
                   SessionPhase.completed ||
                   SessionPhase.cancelled =>
                     _CompletionView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onDoneHome: () => context.go('/body'),
                     ),
@@ -215,6 +237,7 @@ class _PreCheckView extends ConsumerWidget {
     final theme = Theme.of(context);
     final plan = uiState.machine.plan;
     final painBefore = uiState.machine.painBefore;
+    final voiceEnabled = ref.watch(voiceGuidanceEnabledProvider);
     final durationText = ref
         .read(routineDurationCalculatorProvider)
         .formatDuration(plan.totalDurationSeconds);
@@ -264,6 +287,24 @@ class _PreCheckView extends ConsumerWidget {
           SuvaPainSlider(
             value: painBefore,
             onChanged: controller.setPainBefore,
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'Voice guidance',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              'Spoken cues for steps, sides, and rest',
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+            ),
+            value: voiceEnabled,
+            onChanged: (v) =>
+                ref.read(voiceGuidanceEnabledProvider.notifier).setEnabled(v),
           ),
           const SizedBox(height: 20),
           if (painBefore >= 8) ...[
@@ -415,6 +456,23 @@ class _ActiveSessionView extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (uiState.voiceUnavailableHint) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Voice guidance is unavailable on this device.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (isResting)
             Card(
               color: Colors.white.withValues(alpha: 0.1),
@@ -450,7 +508,30 @@ class _ActiveSessionView extends ConsumerWidget {
                 ),
               ),
             )
-          else if (currentStep != null)
+          else if (currentStep != null) ...[
+            if (currentStep.sideLabel != null) ...[
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: SuvaTheme.coral.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: SuvaTheme.coral),
+                  ),
+                  child: Text(
+                    currentStep.sideLabel!,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             SuvaStepCard(
               exerciseName: currentStep.name,
               instructions: currentStep.instructions,
@@ -461,6 +542,7 @@ class _ActiveSessionView extends ConsumerWidget {
               stepCount: plan.steps.length,
               darkVariant: true,
             ),
+          ],
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -542,6 +624,20 @@ class _ActiveSessionView extends ConsumerWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
+          if (!isResting && !isPaused) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: Colors.white70,
+                ),
+                onPressed: controller.skipPainful,
+                icon: const Icon(Icons.healing_outlined, size: 18),
+                label: const Text('Too painful? Skip'),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             'Stop if anything feels sharp.',
@@ -605,6 +701,16 @@ class _CompletionView extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
           ),
+          if (machine.skippedExerciseIds.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${machine.skippedExerciseIds.length} '
+              '${machine.skippedExerciseIds.length == 1 ? 'exercise' : 'exercises'} '
+              'skipped for comfort',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+            ),
+          ],
           const SizedBox(height: 24),
           if (!uiState.isSaved) ...[
             Text(
@@ -652,6 +758,13 @@ class _CompletionView extends ConsumerWidget {
               isLoading: uiState.isSaving,
               onPressed: () => controller.submitRating(painAfter: painAfter),
             ),
+            if (!isCancelled && machine.plan.steps.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SecondaryButton(
+                label: 'Add 1 minute',
+                onPressed: uiState.isSaving ? null : controller.addOneMinute,
+              ),
+            ],
             if (isCancelled) ...[
               const SizedBox(height: 8),
               TextButton(
@@ -691,6 +804,13 @@ class _CompletionView extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 20),
+            if (!isCancelled && machine.plan.steps.isNotEmpty) ...[
+              SecondaryButton(
+                label: 'Add 1 minute',
+                onPressed: controller.addOneMinute,
+              ),
+              const SizedBox(height: 10),
+            ],
             PrimaryButton(
               label: 'Back to Body',
               onPressed: onDoneHome,

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/offline_banner.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/sync/sync_models.dart';
 import 'package:suvamove/providers/sync_providers.dart';
 
 /// Main navigation shell with AppBar, [SuvaSyncChip], [OfflineBanner],
-/// 4-tab bottom bar, and centre 64dp coral Quick Reset FAB.
+/// 4-tab bottom bar with animated indicator, fade-through tab transitions,
+/// and centre 64dp coral Quick Reset FAB.
 class HomeShell extends ConsumerWidget {
   /// Creates a [HomeShell] wrapping [navigationShell].
   const HomeShell({required this.navigationShell, super.key});
@@ -24,6 +27,7 @@ class HomeShell extends ConsumerWidget {
   ];
 
   void _onDestinationSelected(int index) {
+    AppHaptics.selection();
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
@@ -33,6 +37,7 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final syncStatus =
         ref.watch(syncStatusProvider).asData?.value ?? const SyncStatus.synced(null);
     final pendingCount = ref.watch(pendingCountProvider).asData?.value ?? 0;
@@ -46,12 +51,15 @@ class HomeShell extends ConsumerWidget {
             status: syncStatus,
             onTap: () => ref.read(syncServiceProvider).syncNow(manual: true),
           ),
-          const SizedBox(width: 4),
+          SizedBox(width: tokens.spaceXs),
           Semantics(
             label: 'Profile',
             button: true,
             child: IconButton(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              constraints: BoxConstraints(
+                minWidth: tokens.minTouchTarget,
+                minHeight: tokens.minTouchTarget,
+              ),
               tooltip: 'Profile',
               onPressed: () => context.push('/profile'),
               icon: CircleAvatar(
@@ -65,13 +73,18 @@ class HomeShell extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: tokens.spaceSm),
         ],
       ),
       body: Column(
         children: [
           OfflineBanner(status: syncStatus, pendingCount: pendingCount),
-          Expanded(child: navigationShell),
+          Expanded(
+            child: _FadeThroughBranchView(
+              currentIndex: currentIndex,
+              child: navigationShell,
+            ),
+          ),
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
@@ -150,6 +163,70 @@ class HomeShell extends ConsumerWidget {
   }
 }
 
+class _FadeThroughBranchView extends StatefulWidget {
+  const _FadeThroughBranchView({
+    required this.currentIndex,
+    required this.child,
+  });
+
+  final int currentIndex;
+  final Widget child;
+
+  @override
+  State<_FadeThroughBranchView> createState() => _FadeThroughBranchViewState();
+}
+
+class _FadeThroughBranchViewState extends State<_FadeThroughBranchView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: SuvaTokens.standard.durationBase,
+      value: 1.0,
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: SuvaTokens.standard.curveStandard,
+    );
+    _opacity = Tween<double>(begin: 0.72, end: 1.0).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _FadeThroughBranchView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller
+          ..duration = SuvaTokens.of(context).durationBase
+          ..forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: widget.child,
+    );
+  }
+}
+
 class _NavTabItem extends StatelessWidget {
   const _NavTabItem({
     required this.icon,
@@ -166,9 +243,11 @@ class _NavTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final activeColor = theme.colorScheme.primary;
     final inactiveColor = theme.colorScheme.onSurfaceVariant;
     final color = selected ? activeColor : inactiveColor;
+    final motionDuration = SuvaTokens.motion(context, tokens.durationBase);
 
     return Expanded(
       child: Semantics(
@@ -182,7 +261,21 @@ class _NavTabItem extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: color, size: 22),
+                AnimatedContainer(
+                  duration: motionDuration,
+                  curve: tokens.curveStandard,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: selected ? tokens.spaceMd : tokens.spaceXs,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.7)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(tokens.radiusPill),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
                 const SizedBox(height: 2),
                 Flexible(
                   child: Text(

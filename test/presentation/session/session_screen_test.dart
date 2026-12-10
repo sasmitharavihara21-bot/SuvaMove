@@ -96,6 +96,7 @@ void main() {
           illustrationKey: 'neck_1',
           safetyNote: 'Stop if sharp.',
           contentVersion: 1,
+          sidesMode: 'both',
         ),
       ),
     ],
@@ -118,6 +119,7 @@ void main() {
     painAfter: null,
     exercisesCompleted: 0,
     exercisesTotal: 1,
+    skippedJson: null,
   );
 
   testWidgets('SessionScreen pre-check -> running -> pause -> completion -> worsening advisory at 360x640 2.0x text scale',
@@ -148,6 +150,8 @@ void main() {
         sessionId: 's1',
         painAfter: any(named: 'painAfter'),
         exercisesCompleted: 1,
+        exercisesTotal: any(named: 'exercisesTotal'),
+        skippedExerciseIds: any(named: 'skippedExerciseIds'),
       ),
     ).thenAnswer((_) async => Success(sampleLog));
 
@@ -262,6 +266,7 @@ void main() {
             illustrationKey: 'neck_$i',
             safetyNote: 'Stop if sharp.',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ),
       ),

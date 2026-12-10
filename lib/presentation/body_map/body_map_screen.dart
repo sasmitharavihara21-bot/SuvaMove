@@ -2,25 +2,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_body_map/body_map_paths.dart';
 import 'package:suvamove/core/widgets/suva_body_map/suva_body_map.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/domain/services/safety_service.dart';
+import 'package:suvamove/presentation/body_map/log_pain_sheet.dart';
+import 'package:suvamove/presentation/body_map/widgets/today_checkin_card.dart';
+import 'package:suvamove/presentation/body_map/widgets/zone_details_card.dart';
 import 'package:suvamove/providers/body_map_providers.dart';
+import 'package:suvamove/providers/daily_checkin_provider.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
-import 'package:suvamove/presentation/body_map/log_pain_sheet.dart';
+import 'package:suvamove/providers/routine_library_providers.dart';
+import 'package:suvamove/providers/sync_providers.dart';
 
-/// Interactive Body Map tab showing latest discomfort per zone, safety
-/// advisories, and a personalised routine suggestion.
-class BodyMapScreen extends ConsumerWidget {
+/// Interactive Body Map tab showing today's check-in summary, quick-select
+/// area chips, zoomable front/back body map, selected-zone details card,
+/// safety advisories, and a personalised routine suggestion.
+class BodyMapScreen extends ConsumerStatefulWidget {
   /// Creates a [BodyMapScreen].
   const BodyMapScreen({super.key});
+
+  @override
+  ConsumerState<BodyMapScreen> createState() => _BodyMapScreenState();
+}
+
+class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
+  final FocusNode _mapFocusNode = FocusNode(debugLabel: 'BodyMapFocus');
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _mapFocusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Map<BodyMapZone, int> _mapZones(Map<String, PainEntry> latestByArea) {
     final result = <BodyMapZone, int>{};
@@ -52,12 +76,96 @@ class BodyMapScreen extends ConsumerWidget {
     return null;
   }
 
+  Future<void> _focusMap() async {
+    AppHaptics.selection();
+    _mapFocusNode.requestFocus();
+    final duration = SuvaTokens.motion(
+      context,
+      SuvaTokens.of(context).durationBase,
+    );
+    final ctx = _mapFocusNode.context;
+    if (ctx != null && ctx.mounted) {
+      await Scrollable.ensureVisible(ctx, duration: duration);
+      return;
+    }
+    if (_scrollController.hasClients) {
+      final target = 180.0.clamp(0.0, _scrollController.position.maxScrollExtent);
+      if (duration == Duration.zero) {
+        _scrollController.jumpTo(target);
+      } else {
+        await _scrollController.animateTo(
+          target,
+          duration: duration,
+          curve: SuvaTokens.of(context).curveStandard,
+        );
+      }
+    }
+  }
+
+  Future<void> _handleQuickLog(BodyMapZone zone) async {
+    final res =
+        await ref.read(bodyMapCommandProvider.notifier).quickLogZone(zone);
+    if (!mounted) return;
+    res.fold(
+      onSuccess: (outcome) {
+        showUndoSnackBar(
+          context,
+          message: 'Logged ${outcome.zone.label} (${outcome.painLevel}/10)',
+          onUndo: () => ref
+              .read(painCommandProvider.notifier)
+              .deleteEntry(outcome.entryId),
+        );
+      },
+      onFailure: (failure) => showSuvaErrorSnackBar(context, failure.message),
+    );
+  }
+
+  void _openLogSheetForZone(BodyMapZone zone, List<PainEntry> allEntries) {
+    final existingToday = _findTodaysEntryForZone(
+      allEntries,
+      zone,
+      ref.read(clockProvider)(),
+    );
+    showLogPainSheet(
+      context,
+      zone: zone,
+      existingEntry: existingToday,
+    );
+  }
+
+  void _openHistoryForZone(BodyMapZone zone) {
+    ref.read(painHistoryFilterProvider.notifier)
+      ..clearFilters()
+      ..setBodyArea(zone.libraryArea.name);
+    context.push('/pain-history');
+  }
+
+  void _openRoutinesForZone(BodyMapZone zone) {
+    ref.read(routineLibraryFilterProvider.notifier)
+      ..clearAll()
+      ..setTab(RoutineLibraryTab.presets)
+      ..setTargetArea(zone.libraryArea.name);
+    context.go('/routines');
+  }
+
+  Future<void> _handleRefresh() async {
+    await ref.read(syncServiceProvider).syncNow(manual: true);
+    ref.invalidate(painEntriesProvider);
+    ref.invalidate(latestPainPerAreaProvider);
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final mapState = ref.watch(bodyMapViewModelProvider);
     final latestAsync = ref.watch(latestPainPerAreaProvider);
     final entriesAsync = ref.watch(painEntriesProvider);
+    final todaySummary = ref.watch(bodyMapTodaySummaryProvider);
+    final highlightToday = ref.watch(highlightTodayCardProvider);
+    final recentZones = ref.watch(bodyMapRecentZonesProvider);
+    final needsAttention = ref.watch(bodyMapNeedsAttentionProvider);
+    final selectedDetail = ref.watch(selectedZoneDetailProvider);
     final advisory = ref.watch(safetyAdvisoryProvider);
     final dismissedToday =
         ref.watch(safetyDismissedProvider).asData?.value ?? false;
@@ -69,13 +177,15 @@ class BodyMapScreen extends ConsumerWidget {
       label: 'Body map screen',
       child: latestAsync.when(
         loading: () => ListView(
-          padding: const EdgeInsets.all(20),
-          children: const [
-            SkeletonLoader(height: 64),
-            SizedBox(height: 16),
-            SkeletonLoader(height: 320),
-            SizedBox(height: 16),
-            SkeletonLoader(height: 110),
+          padding: EdgeInsets.all(tokens.spaceLg + tokens.spaceXs),
+          children: [
+            const SkeletonLoader(height: 64),
+            SizedBox(height: tokens.spaceLg),
+            const SkeletonLoader(height: 96),
+            SizedBox(height: tokens.spaceLg),
+            const SkeletonLoader(height: 320),
+            SizedBox(height: tokens.spaceLg),
+            const SkeletonLoader(height: 110),
           ],
         ),
         error: (error, _) => ErrorView(
@@ -90,37 +200,24 @@ class BodyMapScreen extends ConsumerWidget {
           final allEntries = entriesAsync.asData?.value ?? const <PainEntry>[];
 
           return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(painEntriesProvider);
-              ref.invalidate(latestPainPerAreaProvider);
-            },
+            onRefresh: _handleRefresh,
             child: ListView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Where does it hurt?',
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Tap an area to log how it feels.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                Text(
+                  'Where does it hurt?',
+                  style: theme.textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: tokens.spaceXs),
+                Text(
+                  'Tap an area to inspect or long-press for a quick check-in.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: tokens.spaceLg),
                 if (advisory != null && !dismissedToday) ...[
                   _SafetyAdvisoryBanner(
                     advisory: advisory,
@@ -128,64 +225,100 @@ class BodyMapScreen extends ConsumerWidget {
                         .read(safetyDismissedProvider.notifier)
                         .dismissForToday(),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: tokens.spaceLg),
                 ],
+                DecoratedBox(
+                  decoration: highlightToday
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: theme.colorScheme.primary,
+                            width: 2,
+                          ),
+                        )
+                      : const BoxDecoration(),
+                  child: TodayCheckinCard(
+                    summary: todaySummary,
+                    onLogPainTap: () {
+                      ref.read(highlightTodayCardProvider.notifier).clear();
+                      _focusMap();
+                    },
+                    onNothingHurtsTap: () {
+                      ref.read(highlightTodayCardProvider.notifier).clear();
+                      showNothingHurtsSheet(context);
+                    },
+                  ),
+                ),
+                if (recentZones.isNotEmpty || needsAttention != null) ...[
+                  SizedBox(height: tokens.spaceMd),
+                  BodyMapQuickChips(
+                    recentZones: recentZones,
+                    needsAttention: needsAttention,
+                    selectedZone: mapState.selectedZone,
+                    onSelectZone: (zone) => ref
+                        .read(bodyMapViewModelProvider.notifier)
+                        .focusZone(zone),
+                  ),
+                ],
+                SizedBox(height: tokens.spaceMd),
                 Center(
                   child: Wrap(
-                    spacing: 8,
+                    spacing: tokens.spaceSm,
                     children: [
                       ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
+                        constraints:
+                            BoxConstraints(minHeight: tokens.minTouchTarget),
                         child: ChoiceChip(
                           label: const Text('Front'),
                           selected: mapState.view == BodyView.front,
-                          onSelected: (_) => ref
-                              .read(bodyMapViewModelProvider.notifier)
-                              .setView(BodyView.front),
+                          onSelected: (_) {
+                            AppHaptics.selection();
+                            ref
+                                .read(bodyMapViewModelProvider.notifier)
+                                .setView(BodyView.front);
+                          },
                         ),
                       ),
                       ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
+                        constraints:
+                            BoxConstraints(minHeight: tokens.minTouchTarget),
                         child: ChoiceChip(
                           label: const Text('Back'),
                           selected: mapState.view == BodyView.back,
-                          onSelected: (_) => ref
-                              .read(bodyMapViewModelProvider.notifier)
-                              .setView(BodyView.back),
+                          onSelected: (_) {
+                            AppHaptics.selection();
+                            ref
+                                .read(bodyMapViewModelProvider.notifier)
+                                .setView(BodyView.back);
+                          },
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: tokens.spaceMd),
                 SuvaCard(
                   child: Column(
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 260),
                         child: SuvaBodyMap(
+                          focusNode: _mapFocusNode,
                           view: mapState.view,
                           painByZone: painByZone,
                           selectedZone: mapState.selectedZone,
-                          onZoneTap: (zone) {
-                            ref
-                                .read(bodyMapViewModelProvider.notifier)
-                                .selectZone(zone);
-                            final existingToday = _findTodaysEntryForZone(
-                              allEntries,
-                              zone,
-                              ref.read(clockProvider)(),
-                            );
-                            showLogPainSheet(
-                              context,
-                              zone: zone,
-                              existingEntry: existingToday,
-                            );
-                          },
+                          showLabels: mapState.showLabels,
+                          onToggleLabels: () => ref
+                              .read(bodyMapViewModelProvider.notifier)
+                              .toggleLabels(),
+                          onZoneTap: (zone) => ref
+                              .read(bodyMapViewModelProvider.notifier)
+                              .selectZone(zone),
+                          onZoneLongPress: _handleQuickLog,
                         ),
                       ),
                       if (latestMap.isEmpty) ...[
-                        const SizedBox(height: 12),
+                        SizedBox(height: tokens.spaceMd),
                         Text(
                           'Tap the body to log your first check-in',
                           textAlign: TextAlign.center,
@@ -197,25 +330,50 @@ class BodyMapScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                AnimatedSwitcher(
+                  duration: SuvaTokens.motion(context, tokens.durationBase),
+                  child: selectedDetail == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          key: ValueKey('zone_detail_${selectedDetail.zone.name}'),
+                          padding: EdgeInsets.only(top: tokens.spaceLg),
+                          child: ZoneDetailsCard(
+                            detail: selectedDetail,
+                            onLog: () => _openLogSheetForZone(
+                              selectedDetail.zone,
+                              allEntries,
+                            ),
+                            onHistory: () =>
+                                _openHistoryForZone(selectedDetail.zone),
+                            onRoutines: () =>
+                                _openRoutinesForZone(selectedDetail.zone),
+                            onClose: () => ref
+                                .read(bodyMapViewModelProvider.notifier)
+                                .selectZone(null),
+                          ),
+                        ),
+                ),
+                SizedBox(height: tokens.spaceLg),
                 SuvaCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: tokens.spaceSm,
+                        runSpacing: tokens.spaceXs,
                         children: [
-                          Expanded(
-                            child: Text(
-                              _suggestedHeader(
-                                routineName: suggestedDetail?.routine.name ??
-                                    'Suggested routine',
-                                durationSeconds:
-                                    suggestedDetail?.totalDurationSeconds ?? 0,
-                                calc: ref.read(routineDurationCalculatorProvider),
-                              ),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
+                          Text(
+                            _suggestedHeader(
+                              routineName: suggestedDetail?.routine.name ??
+                                  'Suggested routine',
+                              durationSeconds:
+                                  suggestedDetail?.totalDurationSeconds ?? 0,
+                              calc: ref.read(routineDurationCalculatorProvider),
+                            ),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           TextButton(
@@ -224,7 +382,7 @@ class BodyMapScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: tokens.spaceXs),
                       Text(
                         suggestion.reason,
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -241,11 +399,14 @@ class BodyMapScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: tokens.spaceMd),
                 SecondaryButton(
                   label: 'Pain history',
                   icon: Icons.history,
-                  onPressed: () => context.push('/pain-history'),
+                  onPressed: () {
+                    ref.read(painHistoryFilterProvider.notifier).clearFilters();
+                    context.push('/pain-history');
+                  },
                 ),
               ],
             ),
@@ -280,13 +441,14 @@ class _SafetyAdvisoryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = SuvaTokens.of(context);
     final painColors =
         theme.extension<PainScaleColors>() ?? PainScaleColors.light;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(tokens.spaceLg),
         decoration: BoxDecoration(
           color: painColors.moderate.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(20),
@@ -303,7 +465,7 @@ class _SafetyAdvisoryBanner extends StatelessWidget {
                   Icons.info_outline,
                   color: theme.colorScheme.onSurface,
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: tokens.spaceSm),
                 Expanded(
                   child: Text(
                     advisory.title,
@@ -319,7 +481,7 @@ class _SafetyAdvisoryBanner extends StatelessWidget {
               advisory.message,
               style: theme.textTheme.bodyMedium,
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spaceSm),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(

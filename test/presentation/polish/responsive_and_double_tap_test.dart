@@ -337,6 +337,7 @@ void main() {
             illustrationKey: 'neck_chin_tuck',
             safetyNote: 'Stay gentle.',
             contentVersion: 1,
+            sidesMode: 'both',
           ),
         ]),
       );
@@ -378,6 +379,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
         continuous: true,
       );
+      await tester.ensureVisible(find.text('Add exercise'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
 

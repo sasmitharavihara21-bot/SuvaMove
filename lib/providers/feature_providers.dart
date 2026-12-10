@@ -244,17 +244,32 @@ class PainCommandNotifier extends AsyncNotifier<void> {
     required int painLevel,
     required String painType,
     String? note,
+    List<String> triggers = const [],
     DateTime? loggedAt,
   }) =>
       _run(
-        () => ref.read(painRepositoryProvider).create(
+        () {
+          final repo = ref.read(painRepositoryProvider);
+          if (triggers.isEmpty) {
+            return repo.create(
               bodyArea: bodyArea,
               side: side,
               painLevel: painLevel,
               painType: painType,
               note: note,
               loggedAt: loggedAt,
-            ),
+            );
+          }
+          return repo.create(
+            bodyArea: bodyArea,
+            side: side,
+            painLevel: painLevel,
+            painType: painType,
+            note: note,
+            triggers: triggers,
+            loggedAt: loggedAt,
+          );
+        },
       );
 
   /// Updates an existing pain entry.
@@ -265,10 +280,14 @@ class PainCommandNotifier extends AsyncNotifier<void> {
     required int painLevel,
     required String painType,
     String? note,
+    List<String> triggers = const [],
     DateTime? loggedAt,
   }) =>
       _run(
-        () => ref.read(painRepositoryProvider).update(
+        () {
+          final repo = ref.read(painRepositoryProvider);
+          if (triggers.isEmpty) {
+            return repo.update(
               id: id,
               bodyArea: bodyArea,
               side: side,
@@ -276,7 +295,19 @@ class PainCommandNotifier extends AsyncNotifier<void> {
               painType: painType,
               note: note,
               loggedAt: loggedAt,
-            ),
+            );
+          }
+          return repo.update(
+            id: id,
+            bodyArea: bodyArea,
+            side: side,
+            painLevel: painLevel,
+            painType: painType,
+            note: note,
+            triggers: triggers,
+            loggedAt: loggedAt,
+          );
+        },
       );
 
   /// Soft-deletes a pain entry.

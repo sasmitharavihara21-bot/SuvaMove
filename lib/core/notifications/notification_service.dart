@@ -19,11 +19,17 @@ class NotificationService {
   final DateTime Function() _clock;
   final StreamController<String> _tapController =
       StreamController<String>.broadcast();
+  final StreamController<NotificationTapTarget> _targetController =
+      StreamController<NotificationTapTarget>.broadcast();
   bool _initialized = false;
 
   /// Broadcast stream of routine IDs (`routineId` or `'quick-reset'`) from
   /// notification taps while the app is running.
   Stream<String> get tapRoutineIds => _tapController.stream;
+
+  /// Broadcast stream of structured [NotificationTapTarget]s (breaks and
+  /// daily check-ins) from notification taps while the app is running.
+  Stream<NotificationTapTarget> get tapTargets => _targetController.stream;
 
   /// Initializes the notification gateway and listens for notification taps.
   Future<Result<void>> initialize() async {
@@ -31,8 +37,11 @@ class NotificationService {
     try {
       await _gateway.initialize(
         onNotificationTap: (payload) {
-          final routineId =
-              BreakNotificationPlanner.parseRoutineIdFromPayload(payload);
+          final target = BreakNotificationPlanner.parseTapTarget(payload);
+          if (target != null && !_targetController.isClosed) {
+            _targetController.add(target);
+          }
+          final routineId = target?.routineId;
           if (routineId != null && !_tapController.isClosed) {
             _tapController.add(routineId);
           }
@@ -42,6 +51,19 @@ class NotificationService {
       return const Success(null);
     } catch (e, st) {
       AppLogger.error('NotificationService initialize failed', e, st);
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Returns the [NotificationTapTarget] if the app was cold-launched from a
+  /// notification tap.
+  Future<Result<NotificationTapTarget?>> consumeLaunchTarget() async {
+    try {
+      await initialize();
+      final payload = await _gateway.launchPayload();
+      return Success(BreakNotificationPlanner.parseTapTarget(payload));
+    } catch (e, st) {
+      AppLogger.error('Failed to read notification launch details', e, st);
       return Failure(ErrorMapper.map(e, st));
     }
   }
@@ -116,6 +138,20 @@ class NotificationService {
     }
   }
 
+  /// Resolves the target route for a tapped [NotificationTapTarget], or `null`
+  /// if the user is signed out or has not accepted the safety disclaimer.
+  static String? resolveRouteForTarget({
+    required NotificationTapTarget? target,
+    required bool isSignedIn,
+    required bool hasAcceptedDisclaimer,
+  }) {
+    if (!isSignedIn || !hasAcceptedDisclaimer || target == null) return null;
+    if (target.isDailyCheckIn) return '/body';
+    final routineId = target.routineId;
+    if (routineId == null || routineId.isEmpty) return null;
+    return '/session/$routineId';
+  }
+
   /// Resolves the target route for a tapped notification, or `null` if the
   /// user is signed out or has not accepted the safety disclaimer.
   static String? resolveRouteForRoutineId({
@@ -131,5 +167,6 @@ class NotificationService {
   /// Disposes internal stream controllers.
   Future<void> dispose() async {
     await _tapController.close();
+    await _targetController.close();
   }
 }

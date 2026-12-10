@@ -60,7 +60,7 @@ class SeedService {
   }) : _bundle = bundle ?? rootBundle;
 
   /// Current bundled seed content version.
-  static const int currentContentVersion = 1;
+  static const int currentContentVersion = 2;
 
   /// Fixed `userId` assigned to built-in preset routines and items.
   static const String presetUserId = 'preset';
@@ -267,6 +267,7 @@ class SeedService {
       illustrationKey: raw['illustrationKey'] as String,
       safetyNote: raw['safetyNote'] as String,
       contentVersion: version,
+      sidesMode: Value((raw['sidesMode'] as String?) ?? 'both'),
     );
   }
 }

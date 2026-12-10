@@ -4,7 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/animated_list_item.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/local/tables/sync_columns.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
@@ -81,9 +85,7 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
         );
       },
       onFailure: (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        showSuvaErrorSnackBar(context, failure.message);
       },
     );
   }
@@ -210,7 +212,7 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
                 for (final d in PainHistoryDateFilter.values) ...[
@@ -226,6 +228,32 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
                             .setDateFilter(d);
                       }
                     },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('All tags'),
+                  selected: filter.triggerTag == null,
+                  onSelected: (_) => ref
+                      .read(painHistoryFilterProvider.notifier)
+                      .setTriggerTag(null),
+                ),
+                const SizedBox(width: 8),
+                for (final tag in PainTrigger.values) ...[
+                  ChoiceChip(
+                    label: Text(tag.label),
+                    selected: filter.triggerTag == tag.key,
+                    onSelected: (_) => ref
+                        .read(painHistoryFilterProvider.notifier)
+                        .setTriggerTag(tag.key),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -253,6 +281,7 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
                 if (totalCount == 0) {
                   return EmptyState(
                     icon: Icons.accessibility_new,
+                    illustration: EmptyIllustrationKind.noPain,
                     title: 'No pain entries yet',
                     message:
                         'Check in on the Body Map to track stiffness and recovery over time.',
@@ -309,33 +338,36 @@ class _PainHistoryScreenState extends ConsumerState<PainHistoryScreen> {
                     }
 
                     final entry = row as PainEntry;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Dismissible(
-                        key: ValueKey(entry.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.error,
-                            borderRadius: BorderRadius.circular(24),
+                    return AnimatedListItem(
+                      key: ValueKey('hist_item_${entry.id}'),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Dismissible(
+                          key: ValueKey(entry.id),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.error,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.white,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
+                          onDismissed: (_) => _deleteWithUndo(entry),
+                          child: _PainHistoryTile(
+                            entry: entry,
+                            onTap: () => showLogPainSheet(
+                              context,
+                              zone: _zoneForEntry(entry),
+                              existingEntry: entry,
+                            ),
+                            onLongPress: () => _showEntryActionsSheet(entry),
+                            onDelete: () => _deleteWithUndo(entry),
                           ),
-                        ),
-                        onDismissed: (_) => _deleteWithUndo(entry),
-                        child: _PainHistoryTile(
-                          entry: entry,
-                          onTap: () => showLogPainSheet(
-                            context,
-                            zone: _zoneForEntry(entry),
-                            existingEntry: entry,
-                          ),
-                          onLongPress: () => _showEntryActionsSheet(entry),
-                          onDelete: () => _deleteWithUndo(entry),
                         ),
                       ),
                     );
@@ -406,7 +438,7 @@ class _PainHistoryTile extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: isAmber ? SuvaTheme.navy : Colors.white,
                       fontWeight: FontWeight.w800,
-                    ),
+                    ).tabular,
                   ),
                 ),
               ),
@@ -435,6 +467,38 @@ class _PainHistoryTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    if (PainTrigger.decodeJsonList(entry.triggersJson)
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: PainTrigger.decodeJsonList(entry.triggersJson)
+                            .map((key) => PainTrigger.tryParse(key))
+                            .whereType<PainTrigger>()
+                            .map(
+                              (trigger) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  trigger.label,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
                     ],
                   ],

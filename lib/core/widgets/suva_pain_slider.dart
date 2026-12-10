@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
 
 /// Accessible 0–10 pain intensity slider with gradient track, step buttons,
 /// haptic feedback, and numeric + text label readout.
@@ -25,7 +26,7 @@ class SuvaPainSlider extends StatelessWidget {
   void _updateValue(int next) {
     final clamped = next.clamp(0, 10);
     if (clamped != value) {
-      HapticFeedback.selectionClick();
+      AppHaptics.selection();
       onChanged(clamped);
     }
   }
@@ -69,7 +70,7 @@ class SuvaPainSlider extends StatelessWidget {
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: theme.colorScheme.onSurface,
-                  ),
+                  ).tabular,
                 ),
               ),
             ],
@@ -135,14 +136,14 @@ class SuvaPainSlider extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
-                  child: Text('0 None', style: theme.textTheme.labelSmall),
+                  child: Text('0 None', style: theme.textTheme.labelSmall?.tabular),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     '10 Worst',
                     textAlign: TextAlign.end,
-                    style: theme.textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall?.tabular,
                   ),
                 ),
               ],

@@ -23,6 +23,7 @@ class SessionMachineState {
     this.painAfter,
     this.completedSteps = 0,
     this.elapsedTotal = Duration.zero,
+    this.skippedExerciseIds = const [],
   });
 
   /// Current state-machine phase.
@@ -48,6 +49,9 @@ class SessionMachineState {
 
   /// Total active exercise time elapsed.
   final Duration elapsedTotal;
+
+  /// Ordered unique IDs of exercises skipped due to discomfort/pain.
+  final List<String> skippedExerciseIds;
 
   /// Whole seconds remaining (rounded up for display).
   int get remainingSeconds =>
@@ -77,6 +81,7 @@ class SessionMachineState {
     int? painAfter,
     int? completedSteps,
     Duration? elapsedTotal,
+    List<String>? skippedExerciseIds,
   }) {
     return SessionMachineState(
       phase: phase ?? this.phase,
@@ -87,6 +92,7 @@ class SessionMachineState {
       painAfter: painAfter ?? this.painAfter,
       completedSteps: completedSteps ?? this.completedSteps,
       elapsedTotal: elapsedTotal ?? this.elapsedTotal,
+      skippedExerciseIds: skippedExerciseIds ?? this.skippedExerciseIds,
     );
   }
 }
@@ -153,6 +159,20 @@ class SessionMachine {
 
       final nextCompleted = state.completedSteps + 1;
       if (state.currentStepIndex + 1 < state.plan.steps.length) {
+        final current = state.currentStep;
+        final upcoming = state.plan.steps[state.currentStepIndex + 1];
+        // Midpoint of a one-sided exercise: switch sides directly without rest.
+        if (current != null &&
+            upcoming.exerciseId == current.exerciseId &&
+            upcoming.sideLabel == 'Right side') {
+          return state.copyWith(
+            phase: SessionPhase.running,
+            currentStepIndex: state.currentStepIndex + 1,
+            completedSteps: nextCompleted,
+            elapsedTotal: nextElapsedTotal,
+            remainingDuration: Duration(seconds: upcoming.durationSeconds),
+          );
+        }
         return state.copyWith(
           phase: SessionPhase.resting,
           completedSteps: nextCompleted,
@@ -230,6 +250,61 @@ class SessionMachine {
       remainingDuration: Duration(
         seconds: state.plan.steps[nextIndex].durationSeconds,
       ),
+    );
+  }
+
+  /// Skips the current step because it felt uncomfortable/painful, recording
+  /// its exercise ID without counting it as completed.
+  SessionMachineState skipPainful(SessionMachineState state) {
+    if (state.phase == SessionPhase.completed ||
+        state.phase == SessionPhase.cancelled) {
+      return state;
+    }
+    final current = state.currentStep;
+    final nextSkipped = current == null ||
+            state.skippedExerciseIds.contains(current.exerciseId)
+        ? state.skippedExerciseIds
+        : [...state.skippedExerciseIds, current.exerciseId];
+    final nextIndex = state.currentStepIndex + 1;
+    if (nextIndex >= state.plan.steps.length) {
+      return state.copyWith(
+        phase: SessionPhase.completed,
+        remainingDuration: Duration.zero,
+        painAfter: state.painAfter ?? state.painBefore,
+        skippedExerciseIds: nextSkipped,
+      );
+    }
+    return state.copyWith(
+      phase: SessionPhase.running,
+      currentStepIndex: nextIndex,
+      remainingDuration: Duration(
+        seconds: state.plan.steps[nextIndex].durationSeconds,
+      ),
+      skippedExerciseIds: nextSkipped,
+    );
+  }
+
+  /// Extends a completed session with [extraSteps] (for "Add 1 minute").
+  SessionMachineState extendByOneMinute(
+    SessionMachineState state,
+    List<SessionStep> extraSteps,
+  ) {
+    if (extraSteps.isEmpty) return state;
+    final startIndex = state.plan.steps.length;
+    final updatedPlan = SessionPlan(
+      title: state.plan.title,
+      bodyArea: state.plan.bodyArea,
+      routineId: state.plan.routineId,
+      steps: List<SessionStep>.unmodifiable([
+        ...state.plan.steps,
+        ...extraSteps,
+      ]),
+    );
+    return state.copyWith(
+      phase: SessionPhase.running,
+      plan: updatedPlan,
+      currentStepIndex: startIndex,
+      remainingDuration: Duration(seconds: extraSteps.first.durationSeconds),
     );
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/domain/services/break_scheduler.dart';
@@ -185,9 +187,16 @@ class _BreakScheduleFormState extends ConsumerState<BreakScheduleForm> {
             widget.onFirstScheduleEnabled != null) {
           await widget.onFirstScheduleEnabled!();
         }
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) {
+          showSuvaSuccessSnackBar(
+            context,
+            existing == null ? 'Schedule saved' : 'Schedule updated',
+          );
+          Navigator.of(context).pop();
+        }
       },
       onFailure: (failure) async {
+        AppHaptics.warning();
         setState(() {
           _saving = false;
           if (failure is ValidationFailure) {

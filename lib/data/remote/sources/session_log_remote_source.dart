@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:suvamove/core/errors/error_mapper.dart';
 import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -38,11 +40,37 @@ class SessionLogRemoteSource {
       'painAfter': row.painAfter,
       'exercisesCompleted': row.exercisesCompleted,
       'exercisesTotal': row.exercisesTotal,
+      'skippedIds': decodeSkippedJson(row.skippedJson),
     };
+  }
+
+  /// Decodes a nullable JSON list of skipped exercise IDs.
+  static List<String> decodeSkippedJson(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded.whereType<String>().toList();
+      }
+    } catch (_) {
+      // Ignore malformed JSON.
+    }
+    return const [];
+  }
+
+  /// Encodes skipped exercise IDs as JSON, or `null` when empty.
+  static String? encodeSkippedJson(List<String> ids) {
+    if (ids.isEmpty) return null;
+    return jsonEncode(ids);
   }
 
   /// Converts a decoded Firestore document into a [SessionLog] row.
   static SessionLog fromRemote(String docId, Map<String, dynamic> map) {
+    final rawSkipped = map['skippedIds'];
+    final skippedIds = rawSkipped is List
+        ? rawSkipped.whereType<String>().toList()
+        : const <String>[];
+
     return SessionLog(
       id: (map['id'] as String?) ?? docId,
       userId: map['userId'] as String,
@@ -60,6 +88,7 @@ class SessionLogRemoteSource {
       painAfter: map['painAfter'] as int?,
       exercisesCompleted: map['exercisesCompleted'] as int,
       exercisesTotal: map['exercisesTotal'] as int,
+      skippedJson: encodeSkippedJson(skippedIds),
     );
   }
 

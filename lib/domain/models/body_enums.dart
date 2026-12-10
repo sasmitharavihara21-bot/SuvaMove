@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Primary body areas supported by the exercise library and pain tracker.
 enum BodyArea {
   neck('Neck'),
@@ -125,5 +127,65 @@ enum WorkType {
       if (value.name == raw) return value;
     }
     return WorkType.desk;
+  }
+}
+
+/// Optional trigger tags attached to a pain check-in (max 3 per entry).
+enum PainTrigger {
+  longSitting('long_sitting', 'Long sitting'),
+  longDrive('long_drive', 'Long drive'),
+  workout('workout', 'Workout'),
+  poorSleep('poor_sleep', 'Poor sleep'),
+  carryingLoad('carrying_load', 'Carrying a load'),
+  stress('stress', 'Stress'),
+  screenTime('screen_time', 'Screen time'),
+  coldOrAc('cold_or_ac', 'Cold or AC');
+
+  const PainTrigger(this.key, this.label);
+
+  /// Maximum number of trigger tags allowed on a single pain entry.
+  static const int maxPerEntry = 3;
+
+  /// Canonical storage key persisted in Drift and Firestore.
+  final String key;
+
+  /// User-facing chip label.
+  final String label;
+
+  /// Parses [raw] by [key] or enum [name], returning `null` if unknown.
+  static PainTrigger? tryParse(String raw) {
+    final trimmed = raw.trim();
+    for (final value in PainTrigger.values) {
+      if (value.key == trimmed || value.name == trimmed) return value;
+    }
+    return null;
+  }
+
+  /// Decodes a stored JSON array string into known, deduplicated [PainTrigger]
+  /// keys (capped at [maxPerEntry]).
+  static List<String> decodeJsonList(String? rawJson) {
+    if (rawJson == null || rawJson.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! List) return const [];
+      final keys = <String>[];
+      for (final item in decoded) {
+        if (item is! String) continue;
+        final trigger = tryParse(item);
+        if (trigger != null && !keys.contains(trigger.key)) {
+          keys.add(trigger.key);
+          if (keys.length >= maxPerEntry) break;
+        }
+      }
+      return keys;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Encodes [keys] as a JSON array string, or `null` when empty.
+  static String? encodeJsonList(List<String> keys) {
+    if (keys.isEmpty) return null;
+    return jsonEncode(keys);
   }
 }

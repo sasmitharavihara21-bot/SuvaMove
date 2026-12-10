@@ -97,6 +97,7 @@ void main() {
       painAfter: 3,
       exercisesCompleted: 4,
       exercisesTotal: 4,
+      skippedJson: null,
     ),
   ];
 
