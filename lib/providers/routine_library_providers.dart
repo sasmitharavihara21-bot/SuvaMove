@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/domain/models/body_enums.dart';
+import 'package:suvamove/domain/models/domain_records.dart';
+import 'package:suvamove/domain/services/routine_discovery_service.dart';
+import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
 
@@ -34,9 +37,11 @@ class RoutineLibraryFilterState {
   const RoutineLibraryFilterState({
     this.searchQuery = '',
     this.targetArea,
+    this.quickTimeFilter,
     this.durationBucket = RoutineDurationBucket.all,
     this.level,
     this.favouritesOnly = false,
+    this.sortOrder = RoutineSortOrder.recommended,
     this.tab = RoutineLibraryTab.presets,
   });
 
@@ -45,6 +50,9 @@ class RoutineLibraryFilterState {
 
   /// Selected [BodyArea.name], or `null` for all areas.
   final String? targetArea;
+
+  /// Quick duration chip selection (`3 min`, `5 min`, `10 min`), or `null`.
+  final RoutineQuickTimeFilter? quickTimeFilter;
 
   /// Selected duration bucket.
   final RoutineDurationBucket durationBucket;
@@ -55,6 +63,9 @@ class RoutineLibraryFilterState {
   /// Whether to show only favourited routines.
   final bool favouritesOnly;
 
+  /// Active sort order for the filtered list.
+  final RoutineSortOrder sortOrder;
+
   /// Currently active library tab (`Presets` or `My routines`).
   final RoutineLibraryTab tab;
 
@@ -62,9 +73,11 @@ class RoutineLibraryFilterState {
   int get activeFilterCount {
     var count = 0;
     if (targetArea != null) count++;
+    if (quickTimeFilter != null) count++;
     if (durationBucket != RoutineDurationBucket.all) count++;
     if (level != null) count++;
     if (favouritesOnly) count++;
+    if (sortOrder != RoutineSortOrder.recommended) count++;
     return count;
   }
 
@@ -76,32 +89,42 @@ class RoutineLibraryFilterState {
     String? searchQuery,
     String? targetArea,
     bool clearTargetArea = false,
+    RoutineQuickTimeFilter? quickTimeFilter,
+    bool clearQuickTimeFilter = false,
     RoutineDurationBucket? durationBucket,
     String? level,
     bool clearLevel = false,
     bool? favouritesOnly,
+    RoutineSortOrder? sortOrder,
     RoutineLibraryTab? tab,
   }) {
     return RoutineLibraryFilterState(
       searchQuery: searchQuery ?? this.searchQuery,
       targetArea: clearTargetArea ? null : (targetArea ?? this.targetArea),
+      quickTimeFilter: clearQuickTimeFilter
+          ? null
+          : (quickTimeFilter ?? this.quickTimeFilter),
       durationBucket: durationBucket ?? this.durationBucket,
       level: clearLevel ? null : (level ?? this.level),
       favouritesOnly: favouritesOnly ?? this.favouritesOnly,
+      sortOrder: sortOrder ?? this.sortOrder,
       tab: tab ?? this.tab,
     );
   }
 }
 
-/// Pure filtering helper for [RoutineSummary] lists.
+/// Pure filtering and sorting helper for [RoutineSummary] lists.
 List<RoutineSummary> filterRoutines(
   List<RoutineSummary> all,
   RoutineLibraryFilterState filter,
-  Set<String> favouriteIds,
-) {
+  Set<String> favouriteIds, {
+  String? recommendedRoutineId,
+  Map<String, int> usageCounts = const {},
+}) {
+  const discovery = RoutineDiscoveryService();
   final q = filter.searchQuery.trim().toLowerCase();
 
-  return all.where((summary) {
+  final filtered = all.where((summary) {
     final r = summary.routine;
 
     // Tab match
@@ -122,8 +145,13 @@ List<RoutineSummary> filterRoutines(
       return false;
     }
 
-    // Duration bucket match (boundaries: <300, 300..600 inclusive, >600)
+    // Quick time chip match (inclusive <= 3/5/10 min)
     final secs = summary.totalDurationSeconds;
+    if (!discovery.matchesQuickTime(secs, filter.quickTimeFilter)) {
+      return false;
+    }
+
+    // Duration bucket match (boundaries: <300, 300..600 inclusive, >600)
     switch (filter.durationBucket) {
       case RoutineDurationBucket.all:
         break;
@@ -154,6 +182,16 @@ List<RoutineSummary> filterRoutines(
 
     return true;
   }).toList();
+
+  return discovery.sortItems<RoutineSummary>(
+    filtered,
+    sort: filter.sortOrder,
+    idOf: (s) => s.routine.id,
+    nameOf: (s) => s.routine.name,
+    durationOf: (s) => s.totalDurationSeconds,
+    recommendedRoutineId: recommendedRoutineId,
+    usageCounts: usageCounts,
+  );
 }
 
 /// ViewModel managing search, filter chips, filter sheet, and active tab.
@@ -171,6 +209,19 @@ class RoutineLibraryFilterNotifier extends Notifier<RoutineLibraryFilterState> {
     state = state.copyWith(targetArea: area, clearTargetArea: area == null);
   }
 
+  /// Sets the quick time chip (`null` for no limit).
+  void setQuickTime(RoutineQuickTimeFilter? filter) {
+    state = state.copyWith(
+      quickTimeFilter: filter,
+      clearQuickTimeFilter: filter == null,
+    );
+  }
+
+  /// Sets the active sort order.
+  void setSortOrder(RoutineSortOrder sortOrder) {
+    state = state.copyWith(sortOrder: sortOrder);
+  }
+
   /// Sets the active tab (`Presets` or `My routines`).
   void setTab(RoutineLibraryTab tab) {
     state = state.copyWith(tab: tab);
@@ -181,12 +232,14 @@ class RoutineLibraryFilterNotifier extends Notifier<RoutineLibraryFilterState> {
     required RoutineDurationBucket durationBucket,
     required String? level,
     required bool favouritesOnly,
+    RoutineSortOrder? sortOrder,
   }) {
     state = state.copyWith(
       durationBucket: durationBucket,
       level: level,
       clearLevel: level == null,
       favouritesOnly: favouritesOnly,
+      sortOrder: sortOrder ?? state.sortOrder,
     );
   }
 
@@ -213,15 +266,125 @@ final favouriteIdsProvider = Provider<Set<String>>((ref) {
   return favs.map((f) => f.targetId).toSet();
 });
 
+/// Provides the pure-Dart [RoutineDiscoveryService].
+final routineDiscoveryServiceProvider = Provider<RoutineDiscoveryService>(
+  (ref) => const RoutineDiscoveryService(),
+);
+
+/// Personalized "For you" routine recommendation derived from recent pain
+/// entries and profile work type.
+final forYouRoutineProvider =
+    Provider<({RoutineSummary summary, String reason})?>((ref) {
+  final summaries = ref.watch(routineSummariesProvider).asData?.value;
+  if (summaries == null || summaries.isEmpty) return null;
+
+  final painEntries = ref.watch(painEntriesProvider).asData?.value ?? const [];
+  final profile = ref.watch(profileProvider).asData?.value;
+  final recommender = ref.watch(recommendationServiceProvider);
+  final now = ref.watch(clockProvider)();
+
+  final records = painEntries
+      .map(
+        (e) => PainRecord(
+          id: e.id,
+          bodyArea: e.bodyArea,
+          painLevel: e.painLevel,
+          loggedAt: e.loggedAt,
+        ),
+      )
+      .toList();
+
+  final suggestion = recommender.suggest(
+    recentPain: records,
+    workType: profile?.workType,
+    now: now,
+    availableRoutineIds: summaries.map((s) => s.routine.id).toSet(),
+  );
+
+  for (final s in summaries) {
+    if (s.routine.id == suggestion.routineId) {
+      return (summary: s, reason: suggestion.reason);
+    }
+  }
+  return (summary: summaries.first, reason: suggestion.reason);
+});
+
+/// Up to 5 most recently used distinct routines from session history.
+final recentRoutinesProvider = Provider<List<RoutineSummary>>((ref) {
+  final summaries = ref.watch(routineSummariesProvider).asData?.value;
+  final sessions = ref.watch(sessionsProvider).asData?.value;
+  if (summaries == null || sessions == null || sessions.isEmpty) {
+    return const [];
+  }
+
+  final discovery = ref.watch(routineDiscoveryServiceProvider);
+  final history = sessions
+      .map(
+        (s) => SessionHistoryItem(
+          routineId: s.routineId,
+          startedAt: s.startedAt,
+          completedAt: s.completedAt,
+        ),
+      )
+      .toList();
+
+  final recentIds = discovery.recentRoutineIds(history, limit: 5);
+  final byId = {for (final s in summaries) s.routine.id: s};
+  return [
+    for (final id in recentIds)
+      if (byId[id] != null) byId[id]!,
+  ];
+});
+
+/// Set of routine IDs completed on the current local calendar day.
+final doneTodayRoutineIdsProvider = Provider<Set<String>>((ref) {
+  final sessions = ref.watch(sessionsProvider).asData?.value;
+  if (sessions == null || sessions.isEmpty) return const {};
+
+  final discovery = ref.watch(routineDiscoveryServiceProvider);
+  final now = ref.watch(clockProvider)();
+  final history = sessions
+      .map(
+        (s) => SessionHistoryItem(
+          routineId: s.routineId,
+          startedAt: s.startedAt,
+          completedAt: s.completedAt,
+        ),
+      )
+      .toList();
+  return discovery.doneTodayRoutineIds(history, now: now);
+});
+
 /// Combines [routineSummariesProvider], [favouriteIdsProvider], and
-/// [routineLibraryFilterProvider] to produce filtered routines.
+/// [routineLibraryFilterProvider] to produce filtered and sorted routines.
 final filteredRoutinesProvider =
     Provider<AsyncValue<List<RoutineSummary>>>((ref) {
   final summariesAsync = ref.watch(routineSummariesProvider);
   final filter = ref.watch(routineLibraryFilterProvider);
   final favouriteIds = ref.watch(favouriteIdsProvider);
+  final forYou = ref.watch(forYouRoutineProvider);
+  final sessions = ref.watch(sessionsProvider).asData?.value ?? const [];
+  final discovery = ref.watch(routineDiscoveryServiceProvider);
+
+  final counts = discovery.usageCounts(
+    sessions
+        .map(
+          (s) => SessionHistoryItem(
+            routineId: s.routineId,
+            startedAt: s.startedAt,
+            completedAt: s.completedAt,
+          ),
+        )
+        .toList(),
+  );
 
   return summariesAsync.whenData(
-    (all) => filterRoutines(all, filter, favouriteIds),
+    (all) => filterRoutines(
+      all,
+      filter,
+      favouriteIds,
+      recommendedRoutineId: forYou?.summary.routine.id,
+      usageCounts: counts,
+    ),
   );
 });

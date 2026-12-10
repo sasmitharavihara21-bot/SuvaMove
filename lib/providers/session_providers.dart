@@ -7,6 +7,7 @@ import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/domain/models/domain_records.dart';
 import 'package:suvamove/domain/models/session_plan.dart';
+import 'package:suvamove/domain/services/routine_discovery_service.dart';
 import 'package:suvamove/domain/services/session_machine.dart';
 import 'package:suvamove/domain/services/session_plan_builder.dart';
 import 'package:suvamove/providers/feature_providers.dart';
@@ -200,11 +201,19 @@ class SessionController extends AsyncNotifier<SessionUiState> {
       _wakelock.disable();
     });
 
+    final scaleIndex = planId.indexOf('?scale=');
+    final effectivePlanId =
+        scaleIndex >= 0 ? planId.substring(0, scaleIndex) : planId;
+    final durationScale = scaleIndex >= 0
+        ? (double.tryParse(planId.substring(scaleIndex + 7)) ?? 1.0)
+        : 1.0;
+    const discovery = RoutineDiscoveryService();
+
     final latestPainMap =
         ref.read(latestPainPerAreaProvider).asData?.value ?? const {};
 
     late final SessionPlan plan;
-    if (planId == 'quick-reset') {
+    if (effectivePlanId == 'quick-reset') {
       final exercises =
           await ref.read(exerciseRepositoryProvider).watchAll().first;
       final steps = exercises
@@ -223,8 +232,10 @@ class SessionController extends AsyncNotifier<SessionUiState> {
       final chosenArea = _chooseQuickResetArea(latestPainMap);
       plan = _planBuilder.quickReset(area: chosenArea, allExercises: steps);
     } else {
-      final detail =
-          await ref.read(routineRepositoryProvider).watchById(planId).first;
+      final detail = await ref
+          .read(routineRepositoryProvider)
+          .watchById(effectivePlanId)
+          .first;
       if (detail == null || detail.items.isEmpty) {
         return SessionUiState(
           machine: _machine.load(
@@ -246,7 +257,12 @@ class SessionController extends AsyncNotifier<SessionUiState> {
           instructions: ex?.instructions ?? '',
           illustrationKey: ex?.illustrationKey ?? itemWithEx.item.exerciseId,
           safetyNote: ex?.safetyNote ?? 'Stop if anything feels sharp.',
-          durationSeconds: itemWithEx.item.durationSeconds,
+          durationSeconds: durationScale == 1.0
+              ? itemWithEx.item.durationSeconds
+              : discovery.scaleStepSeconds(
+                  itemWithEx.item.durationSeconds,
+                  durationScale,
+                ),
         );
       }).toList();
 

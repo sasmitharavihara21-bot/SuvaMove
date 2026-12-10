@@ -13,10 +13,17 @@ import 'package:suvamove/providers/session_providers.dart';
 /// Full-screen, dark-navy guided mobility session player.
 class SessionScreen extends ConsumerStatefulWidget {
   /// Creates a [SessionScreen] for [sessionId] (routine ID or `'quick-reset'`).
-  const SessionScreen({required this.sessionId, super.key});
+  const SessionScreen({
+    required this.sessionId,
+    this.durationScale = 1.0,
+    super.key,
+  });
 
   /// Routine ID or `'quick-reset'`.
   final String sessionId;
+
+  /// Ephemeral duration multiplier for this session only (e.g. `0.75` or `1.0`).
+  final double durationScale;
 
   @override
   ConsumerState<SessionScreen> createState() => _SessionScreenState();
@@ -24,6 +31,10 @@ class SessionScreen extends ConsumerStatefulWidget {
 
 class _SessionScreenState extends ConsumerState<SessionScreen>
     with WidgetsBindingObserver {
+  String get _providerKey => widget.durationScale == 1.0
+      ? widget.sessionId
+      : '${widget.sessionId}?scale=${widget.durationScale}';
+
   @override
   void initState() {
     super.initState();
@@ -41,14 +52,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       ref
-          .read(sessionControllerProvider(widget.sessionId).notifier)
+          .read(sessionControllerProvider(_providerKey).notifier)
           .onAppBackgrounded();
     }
   }
 
   Future<void> _confirmEndSession() async {
     final controller =
-        ref.read(sessionControllerProvider(widget.sessionId).notifier);
+        ref.read(sessionControllerProvider(_providerKey).notifier);
     final shouldEnd = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -83,7 +94,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
 
   @override
   Widget build(BuildContext context) {
-    final sessionAsync = ref.watch(sessionControllerProvider(widget.sessionId));
+    final sessionAsync = ref.watch(sessionControllerProvider(_providerKey));
     final darkTheme = SuvaTheme.dark().copyWith(
       scaffoldBackgroundColor: SuvaTheme.navy,
     );
@@ -170,7 +181,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
                   SessionPhase.idle ||
                   SessionPhase.preCheck =>
                     _PreCheckView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onCancel: _navigateBack,
                     ),
@@ -178,14 +189,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
                   SessionPhase.resting ||
                   SessionPhase.paused =>
                     _ActiveSessionView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onClosePressed: _confirmEndSession,
                     ),
                   SessionPhase.completed ||
                   SessionPhase.cancelled =>
                     _CompletionView(
-                      sessionId: widget.sessionId,
+                      sessionId: _providerKey,
                       uiState: uiState,
                       onDoneHome: () => context.go('/body'),
                     ),

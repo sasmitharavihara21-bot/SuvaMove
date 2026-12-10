@@ -28,6 +28,7 @@ class RoutineDetailScreen extends ConsumerStatefulWidget {
 
 class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
   bool? _optimisticFav;
+  bool _easierMode = false;
 
   Future<void> _toggleFavourite(bool currentlyFav) async {
     setState(() => _optimisticFav = !currentlyFav);
@@ -176,8 +177,26 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
         final routine = detail.routine;
         final areaLabel = BodyArea.fromString(routine.targetArea).label;
         final levelLabel = Difficulty.fromString(routine.level).label;
-        final totalFormatted =
-            durationCalc.formatDuration(detail.totalDurationSeconds);
+        final discovery = ref.watch(routineDiscoveryServiceProvider);
+        final scale = _easierMode ? 0.75 : 1.0;
+        final scaledStepDurations = [
+          for (final itemWithEx in detail.items)
+            _easierMode
+                ? discovery.scaleStepSeconds(
+                    itemWithEx.item.durationSeconds,
+                    scale,
+                  )
+                : itemWithEx.item.durationSeconds,
+        ];
+        final scaledTotalSeconds = scaledStepDurations.fold<int>(
+          0,
+          (sum, s) => sum + s,
+        );
+        final totalFormatted = durationCalc.formatDuration(scaledTotalSeconds);
+        final bestForTags = discovery.bestForTags(
+          targetArea: routine.targetArea,
+          level: routine.level,
+        );
 
         return Scaffold(
           appBar: AppBar(
@@ -234,9 +253,11 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
               ),
             ],
           ),
-          body: ListView(
+          body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               SuvaCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,6 +287,71 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
                         Chip(label: Text('${detail.items.length} exercises')),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Best for',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in bestForTags)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.secondaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              tag,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Pace for this session',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Standard'),
+                          selected: !_easierMode,
+                          onSelected: (_) =>
+                              setState(() => _easierMode = false),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Easier'),
+                          selected: _easierMode,
+                          onSelected: (_) =>
+                              setState(() => _easierMode = true),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -274,12 +360,28 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
                 _ExerciseStepTile(
                   stepNumber: i + 1,
                   entry: detail.items[i],
-                  durationText: durationCalc
-                      .formatDuration(detail.items[i].item.durationSeconds),
+                  durationText: durationCalc.formatDuration(
+                    scaledStepDurations[i],
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
+              if (detail.items.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Exercise preview',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _ExercisePreviewCarousel(
+                  items: detail.items,
+                  stepDurations: scaledStepDurations,
+                ),
+              ],
             ],
+            ),
           ),
           bottomNavigationBar: SafeArea(
             child: Padding(
@@ -300,7 +402,11 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
                   PrimaryButton(
                     label: 'Start session',
                     icon: Icons.play_arrow_rounded,
-                    onPressed: () => context.push('/session/${routine.id}'),
+                    onPressed: () => context.push(
+                      _easierMode
+                          ? '/session/${routine.id}?scale=0.75'
+                          : '/session/${routine.id}',
+                    ),
                   ),
                 ],
               ),
@@ -308,6 +414,78 @@ class _RoutineDetailScreenState extends ConsumerState<RoutineDetailScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ExercisePreviewCarousel extends StatelessWidget {
+  const _ExercisePreviewCarousel({
+    required this.items,
+    required this.stepDurations,
+  });
+
+  final List<RoutineItemWithExercise> items;
+  final List<int> stepDurations;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final cardWidth = textScale > 1.3 ? 180.0 : 144.0;
+
+    return Semantics(
+      label: 'Exercise preview carousel',
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              SizedBox(
+                width: cardWidth,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: ExerciseIllustration(
+                            illustrationKey:
+                                items[i].exercise?.illustrationKey ??
+                                items[i].item.exerciseId,
+                            exerciseName:
+                                items[i].exercise?.name ??
+                                items[i].item.exerciseId,
+                            size: 56,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          items[i].exercise?.name ?? items[i].item.exerciseId,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Step ${i + 1} · ${stepDurations[i]}s',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

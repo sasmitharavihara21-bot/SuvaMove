@@ -104,9 +104,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/session/:id',
-        builder: (context, state) => SessionScreen(
-          sessionId: state.pathParameters['id'] ?? '',
-        ),
+        builder: (context, state) {
+          final scale = double.tryParse(
+                state.uri.queryParameters['scale'] ?? '',
+              ) ??
+              1.0;
+          return SessionScreen(
+            sessionId: state.pathParameters['id'] ?? '',
+            durationScale: scale,
+          );
+        },
       ),
       GoRoute(
         path: '/routine/:id',
