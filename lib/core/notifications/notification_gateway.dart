@@ -1,8 +1,55 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:suvamove/core/utils/app_logger.dart';
+import 'package:suvamove/domain/services/break_notification_planner.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
+/// Action IDs attached to break reminder notifications.
+abstract final class NotificationActionIds {
+  /// Opens the linked routine or Quick Reset immediately.
+  static const String startNow = 'start_now';
+
+  /// Schedules one extra reminder 10 minutes later in the background.
+  static const String snooze10Min = 'snooze_10';
+}
+
+/// Top-level background isolate callback invoked by `flutter_local_notifications`
+/// when the user taps a non-UI notification action (such as `"Snooze 10 min"`).
+@pragma('vm:entry-point')
+Future<void> suvamoveBackgroundNotificationHandler(
+  NotificationResponse response,
+) async {
+  await handleBreakNotificationAction(
+    actionId: response.actionId,
+    payload: response.payload,
+    gateway: FlutterLocalNotificationsGateway(),
+    now: DateTime.now(),
+  );
+}
+
+/// Handles a notification action (e.g. `"Snooze 10 min"`) using [gateway].
+Future<void> handleBreakNotificationAction({
+  required String? actionId,
+  required String? payload,
+  required NotificationGateway gateway,
+  required DateTime now,
+}) async {
+  if (actionId != NotificationActionIds.snooze10Min) return;
+  try {
+    await gateway.initialize(onNotificationTap: (_) {});
+    await gateway.schedule(
+      id: BreakNotificationPlanner.snoozeNotificationId,
+      title: 'Snoozed break',
+      body: 'Time for your movement break',
+      when: now.add(const Duration(minutes: 10)),
+      payload: payload,
+      includeBreakActions: true,
+    );
+  } catch (error, stackTrace) {
+    AppLogger.error('Failed to handle break snooze action', error, stackTrace);
+  }
+}
 
 /// Runtime notification permission status for break alerts.
 enum NotificationPermissionStatus {
@@ -41,6 +88,8 @@ abstract class NotificationGateway {
     required String body,
     required DateTime when,
     String? payload,
+    bool includeBreakActions = false,
+    bool repeatDaily = false,
   });
 
   /// Cancels a scheduled notification by [id].
@@ -94,8 +143,19 @@ class FlutterLocalNotificationsGateway implements NotificationGateway {
     await _plugin.initialize(
       settings: settings,
       onDidReceiveNotificationResponse: (response) {
+        if (response.actionId == NotificationActionIds.snooze10Min) {
+          handleBreakNotificationAction(
+            actionId: response.actionId,
+            payload: response.payload,
+            gateway: this,
+            now: DateTime.now(),
+          );
+          return;
+        }
         onNotificationTap(response.payload);
       },
+      onDidReceiveBackgroundNotificationResponse:
+          suvamoveBackgroundNotificationHandler,
     );
 
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
@@ -170,15 +230,32 @@ class FlutterLocalNotificationsGateway implements NotificationGateway {
     required String body,
     required DateTime when,
     String? payload,
+    bool includeBreakActions = false,
+    bool repeatDaily = false,
   }) async {
     final scheduledDate = tz.TZDateTime.from(when.toUtc(), tz.local);
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
         channelName,
         channelDescription: channelDescription,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
+        actions: includeBreakActions
+            ? const [
+                AndroidNotificationAction(
+                  NotificationActionIds.startNow,
+                  'Start now',
+                  showsUserInterface: true,
+                ),
+                AndroidNotificationAction(
+                  NotificationActionIds.snooze10Min,
+                  'Snooze 10 min',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+              ]
+            : null,
       ),
     );
 
@@ -189,6 +266,7 @@ class FlutterLocalNotificationsGateway implements NotificationGateway {
       scheduledDate: scheduledDate,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: repeatDaily ? DateTimeComponents.time : null,
       payload: payload,
     );
   }

@@ -93,6 +93,7 @@ class BreakReminderService {
           body: item.body,
           when: item.scheduledAt,
           payload: item.payload,
+          includeBreakActions: true,
         );
         _plannedIds.add(item.id);
       }
@@ -106,14 +107,54 @@ class BreakReminderService {
 
   Future<void> _cancelPreviouslyPlanned() async {
     final existingIds = await _gateway.pendingIds();
-    final toCancel = <int>{..._plannedIds, ...existingIds};
+    final toCancel = <int>{..._plannedIds, ...existingIds}.where(
+      (id) =>
+          id < BreakNotificationPlanner.reservedMinId ||
+          id > BreakNotificationPlanner.reservedMaxId,
+    );
     for (final id in toCancel) {
       await _gateway.cancel(id);
     }
     _plannedIds.clear();
   }
 
-  /// Cancels all scheduled break notifications (e.g. on logout or reminders off).
+  /// Schedules (or cancels when [enabled] is `false`) the daily check-in
+  /// reminder at [hour]:[minute] local time using a reserved notification ID
+  /// outside the 60-break cap.
+  Future<Result<void>> rescheduleDailyCheckIn({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
+    try {
+      if (!enabled) {
+        await _gateway.cancel(
+          BreakNotificationPlanner.dailyCheckInNotificationId,
+        );
+        return const Success(null);
+      }
+
+      final when = BreakNotificationPlanner.nextDailyCheckInTime(
+        _clock(),
+        hour,
+        minute,
+      );
+      await _gateway.schedule(
+        id: BreakNotificationPlanner.dailyCheckInNotificationId,
+        title: 'Daily check-in',
+        body: 'How does your body feel today?',
+        when: when,
+        payload: BreakNotificationPlanner.dailyCheckInPayload(),
+        repeatDaily: true,
+      );
+      return const Success(null);
+    } catch (e, st) {
+      AppLogger.error('BreakReminderService.rescheduleDailyCheckIn failed', e, st);
+      return Failure(ErrorMapper.map(e, st));
+    }
+  }
+
+  /// Cancels all scheduled break and daily check-in notifications.
   ///
   /// Never throws; failures are returned as [Failure] and logged via [AppLogger].
   Future<Result<void>> cancelAll() async {

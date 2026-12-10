@@ -153,7 +153,12 @@ class BreaksScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
             children: [
-              _NextBreakCard(state: state),
+              _NextBreakCard(
+                state: state,
+                onSkipToday: () => ref
+                    .read(skippedBreakDaysProvider.notifier)
+                    .skipToday(state.now),
+              ),
               if (state.permissionStatus ==
                   NotificationPermissionStatus.denied) ...[
                 const SizedBox(height: 14),
@@ -255,9 +260,13 @@ class BreaksScreen extends ConsumerWidget {
 }
 
 class _NextBreakCard extends StatelessWidget {
-  const _NextBreakCard({required this.state});
+  const _NextBreakCard({
+    required this.state,
+    required this.onSkipToday,
+  });
 
   final BreakPlannerViewState state;
+  final VoidCallback onSkipToday;
 
   String _formatCountdown(Duration diff) {
     final totalMinutes = diff.inMinutes;
@@ -316,24 +325,50 @@ class _NextBreakCard extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ),
+                if (state.skippedToday) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Skipped for today · schedule unchanged',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (hasNext) ...[
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 20,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Start now',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Start now',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                      if (!state.skippedToday)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            foregroundColor: Colors.white70,
+                          ),
+                          onPressed: onSkipToday,
+                          child: const Text('Skip today'),
                         ),
-                      ),
                     ],
                   ),
                 ],

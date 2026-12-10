@@ -17,6 +17,7 @@ import 'package:suvamove/presentation/body_map/log_pain_sheet.dart';
 import 'package:suvamove/presentation/body_map/widgets/today_checkin_card.dart';
 import 'package:suvamove/presentation/body_map/widgets/zone_details_card.dart';
 import 'package:suvamove/providers/body_map_providers.dart';
+import 'package:suvamove/providers/daily_checkin_provider.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/repository_providers.dart';
@@ -161,6 +162,7 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
     final latestAsync = ref.watch(latestPainPerAreaProvider);
     final entriesAsync = ref.watch(painEntriesProvider);
     final todaySummary = ref.watch(bodyMapTodaySummaryProvider);
+    final highlightToday = ref.watch(highlightTodayCardProvider);
     final recentZones = ref.watch(bodyMapRecentZonesProvider);
     final needsAttention = ref.watch(bodyMapNeedsAttentionProvider);
     final selectedDetail = ref.watch(selectedZoneDetailProvider);
@@ -225,10 +227,27 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
                   ),
                   SizedBox(height: tokens.spaceLg),
                 ],
-                TodayCheckinCard(
-                  summary: todaySummary,
-                  onLogPainTap: _focusMap,
-                  onNothingHurtsTap: () => showNothingHurtsSheet(context),
+                DecoratedBox(
+                  decoration: highlightToday
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: theme.colorScheme.primary,
+                            width: 2,
+                          ),
+                        )
+                      : const BoxDecoration(),
+                  child: TodayCheckinCard(
+                    summary: todaySummary,
+                    onLogPainTap: () {
+                      ref.read(highlightTodayCardProvider.notifier).clear();
+                      _focusMap();
+                    },
+                    onNothingHurtsTap: () {
+                      ref.read(highlightTodayCardProvider.notifier).clear();
+                      showNothingHurtsSheet(context);
+                    },
+                  ),
                 ),
                 if (recentZones.isNotEmpty || needsAttention != null) ...[
                   SizedBox(height: tokens.spaceMd),

@@ -17,6 +17,7 @@ import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/presentation/profile/profile_dialogs.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 import 'package:suvamove/providers/break_planner_providers.dart';
+import 'package:suvamove/providers/daily_checkin_provider.dart';
 import 'package:suvamove/providers/feature_providers.dart';
 import 'package:suvamove/providers/haptics_provider.dart';
 import 'package:suvamove/providers/profile_providers.dart';
@@ -179,6 +180,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ref.watch(userProfileProvider).asData?.value;
     final themeMode = ref.watch(themeModeProvider);
     final hapticsEnabled = ref.watch(hapticsEnabledProvider);
+    final dailyCheckIn = ref.watch(dailyCheckInProvider);
     final voiceGuidanceEnabled = ref.watch(voiceGuidanceEnabledProvider);
     final voiceCountdownEnabled = ref.watch(voiceCountdownEnabledProvider);
     final themePref = themeModeToPrefString(themeMode);
@@ -523,7 +525,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
-                if (remindersEnabled &&
+                if ((remindersEnabled || dailyCheckIn.enabled) &&
                     permissionStatus == NotificationPermissionStatus.denied) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -543,6 +545,107 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: const Text('Open settings'),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Daily check-in',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'How does your body feel today?',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Daily check-in',
+                      toggled: dailyCheckIn.enabled,
+                      child: SizedBox(
+                        height: 48,
+                        child: Switch(
+                          value: dailyCheckIn.enabled,
+                          onChanged: (enabled) async {
+                            if (enabled &&
+                                permissionStatus !=
+                                    NotificationPermissionStatus.granted) {
+                              final allow = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Allow check-in reminders?'),
+                                  content: const Text(
+                                    'SuvaMove uses local notifications to send a gentle daily check-in reminder. Nothing is sent over the network.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(false),
+                                      child: const Text('Not now'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(true),
+                                      child: const Text('Allow'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (allow == true && context.mounted) {
+                                await ref
+                                    .read(
+                                      notificationPermissionProvider.notifier,
+                                    )
+                                    .request();
+                              }
+                            }
+                            await ref
+                                .read(dailyCheckInProvider.notifier)
+                                .setEnabled(enabled);
+                            if (context.mounted) _showSavedSnack(context);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Check-in time',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: dailyCheckIn.timeOfDay,
+                        );
+                        if (picked != null) {
+                          await ref
+                              .read(dailyCheckInProvider.notifier)
+                              .setTime(picked);
+                          if (context.mounted) _showSavedSnack(context);
+                        }
+                      },
+                      child: Text(dailyCheckIn.timeOfDay.format(context)),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,

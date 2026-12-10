@@ -202,7 +202,10 @@ void main() {
       find.textContaining('Notifications are currently blocked'),
       findsOneWidget,
     );
-    final remindersSwitch = find.byType(Switch).last;
+    final remindersSwitch = find.descendant(
+      of: find.bySemanticsLabel('Break reminders'),
+      matching: find.byType(Switch),
+    );
     await tester.ensureVisible(remindersSwitch);
     await tester.pumpAndSettle();
     await tester.tap(remindersSwitch);
