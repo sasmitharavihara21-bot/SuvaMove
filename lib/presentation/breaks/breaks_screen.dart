@@ -4,8 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/notifications/notification_gateway.dart';
+import 'package:suvamove/core/services/haptics.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/theme/suva_tokens.dart';
+import 'package:suvamove/core/widgets/animated_list_item.dart';
+import 'package:suvamove/core/widgets/empty_state_illustration.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_sync_chip.dart';
 import 'package:suvamove/data/local/app_database.dart';
@@ -59,6 +64,7 @@ class BreaksScreen extends ConsumerWidget {
     bool enabled,
     bool hadNoEnabledBefore,
   ) async {
+    AppHaptics.selection();
     final res = await ref
         .read(breakCommandProvider.notifier)
         .setEnabled(schedule.id, enabled);
@@ -70,9 +76,7 @@ class BreaksScreen extends ConsumerWidget {
         }
       },
       onFailure: (f) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(f.message)),
-        );
+        showSuvaErrorSnackBar(context, f.message);
       },
     );
   }
@@ -96,9 +100,7 @@ class BreaksScreen extends ConsumerWidget {
         );
       },
       onFailure: (f) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(f.message)),
-        );
+        showSuvaErrorSnackBar(context, f.message);
       },
     );
   }
@@ -113,14 +115,11 @@ class BreaksScreen extends ConsumerWidget {
         .scheduleDebugTestNotification();
     if (!context.mounted) return;
     res.fold(
-      onSuccess: (_) => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Test notification scheduled for 10 seconds from now.'),
-        ),
+      onSuccess: (_) => showSuvaSuccessSnackBar(
+        context,
+        'Test reminder scheduled for 10 seconds from now.',
       ),
-      onFailure: (f) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(f.message)),
-      ),
+      onFailure: (f) => showSuvaErrorSnackBar(context, f.message),
     );
   }
 
@@ -151,7 +150,12 @@ class BreaksScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
             children: [
-              _NextBreakCard(state: state),
+              _NextBreakCard(
+                state: state,
+                onSkipToday: () => ref
+                    .read(skippedBreakDaysProvider.notifier)
+                    .skipToday(state.now),
+              ),
               if (state.permissionStatus ==
                   NotificationPermissionStatus.denied) ...[
                 const SizedBox(height: 14),
@@ -179,9 +183,9 @@ class BreaksScreen extends ConsumerWidget {
               if (state.schedules.isEmpty)
                 EmptyState(
                   icon: Icons.notifications_active_outlined,
+                  illustration: EmptyIllustrationKind.noBreaks,
                   title: 'Plan your first break',
-                  message:
-                      'Set gentle reminders during work, study, or driving to stretch and reset.',
+                  message: 'Set gentle reminders during work, study, or driving to stretch and reset.',
                   actionLabel: 'New schedule',
                   onAction: () => showBreakScheduleForm(
                     context,
@@ -191,34 +195,37 @@ class BreaksScreen extends ConsumerWidget {
                 )
               else
                 ...state.schedules.map(
-                  (schedule) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ScheduleCard(
-                      schedule: schedule,
-                      routineName: schedule.routineId != null
-                          ? state.routineNamesById[schedule.routineId!]
-                          : null,
-                      onTap: () => showBreakScheduleForm(
-                        context,
-                        existing: schedule,
-                        onDeleted: () {
-                          showUndoSnackBar(
-                            context,
-                            message: 'Deleted "${schedule.label}"',
-                            onUndo: () => ref
-                                .read(breakCommandProvider.notifier)
-                                .restore(schedule.id),
-                          );
-                        },
+                  (schedule) => AnimatedListItem(
+                    key: ValueKey('break_anim_${schedule.id}'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _ScheduleCard(
+                        schedule: schedule,
+                        routineName: schedule.routineId != null
+                            ? state.routineNamesById[schedule.routineId!]
+                            : null,
+                        onTap: () => showBreakScheduleForm(
+                          context,
+                          existing: schedule,
+                          onDeleted: () {
+                            showUndoSnackBar(
+                              context,
+                              message: 'Deleted "${schedule.label}"',
+                              onUndo: () => ref
+                                  .read(breakCommandProvider.notifier)
+                                  .restore(schedule.id),
+                            );
+                          },
+                        ),
+                        onToggle: (enabled) => _toggleSchedule(
+                          context,
+                          ref,
+                          schedule,
+                          enabled,
+                          !hasAnyEnabled,
+                        ),
+                        onDelete: () => _deleteWithUndo(context, ref, schedule),
                       ),
-                      onToggle: (enabled) => _toggleSchedule(
-                        context,
-                        ref,
-                        schedule,
-                        enabled,
-                        !hasAnyEnabled,
-                      ),
-                      onDelete: () => _deleteWithUndo(context, ref, schedule),
                     ),
                   ),
                 ),
@@ -249,9 +256,10 @@ class BreaksScreen extends ConsumerWidget {
 }
 
 class _NextBreakCard extends StatelessWidget {
-  const _NextBreakCard({required this.state});
+  const _NextBreakCard({required this.state, required this.onSkipToday});
 
   final BreakPlannerViewState state;
+  final VoidCallback onSkipToday;
 
   String _formatCountdown(Duration diff) {
     final totalMinutes = diff.inMinutes;
@@ -294,40 +302,68 @@ class _NextBreakCard extends StatelessWidget {
                   hasNext
                       ? _formatCountdown(next.scheduledAt.difference(state.now))
                       : 'No breaks planned',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      )
+                      .tabular,
                 ),
                 const SizedBox(height: 6),
                 Text(
                   hasNext
                       ? (state.nextBreakRoutineName != null
-                          ? '${state.nextBreakRoutineName} · 2 min (${next.label})'
-                          : 'Take a 2-minute stretch break · ${next.label}')
+                            ? '${state.nextBreakRoutineName} · 2 min (${next.label})'
+                            : 'Take a 2-minute stretch break · ${next.label}')
                       : 'Enable a schedule below or add a new one to start reminders.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ),
+                if (state.skippedToday) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Skipped for today · schedule unchanged',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (hasNext) ...[
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 20,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Start now',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Start now',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                      if (!state.skippedToday)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            foregroundColor: Colors.white70,
+                          ),
+                          onPressed: onSkipToday,
+                          child: const Text('Skip today'),
                         ),
-                      ),
                     ],
                   ),
                 ],
@@ -382,9 +418,7 @@ class _PermissionBanner extends StatelessWidget {
             children: [
               FilledButton(
                 onPressed: onAllow,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 child: const Text('Allow'),
               ),
               OutlinedButton(
@@ -423,9 +457,7 @@ class _ScheduleCard extends StatelessWidget {
     }
     if (s.syncStatus == sync_col.SyncStatus.failed.value) {
       return SyncStatus.error(
-        UnknownFailure(
-          message: s.lastError ?? 'Sync failed',
-        ),
+        UnknownFailure(message: s.lastError ?? 'Sync failed'),
       );
     }
     return const SyncStatus.pending(1);

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
 import 'package:suvamove/core/utils/validators.dart';
+import 'package:suvamove/core/widgets/success_check.dart';
 import 'package:suvamove/providers/auth_provider.dart';
 
 /// Sign-in screen with inline validation, error banner, and password reset.
@@ -69,7 +70,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
-    await ref.read(authViewModelProvider.notifier).login(
+    await ref
+        .read(authViewModelProvider.notifier)
+        .login(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -136,12 +139,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onSuccess: (_) {
                               Navigator.of(dialogContext).pop();
                               if (mounted) {
-                                ScaffoldMessenger.of(this.context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Password reset email sent. Please check your inbox.',
-                                    ),
-                                  ),
+                                showSuvaSuccessSnackBar(
+                                  this.context,
+                                  'Password reset email sent. Check your inbox.',
                                 );
                               }
                             },
@@ -177,8 +177,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = authState.isLoading;
     final failureMessage = authState.hasError
         ? (authState.error is AppFailure
-            ? (authState.error! as AppFailure).message
-            : 'Unable to sign in. Please try again.')
+              ? (authState.error! as AppFailure).message
+              : 'Unable to sign in. Please try again.')
         : null;
 
     return Scaffold(
@@ -234,7 +234,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.error.withValues(alpha: 0.12),
+                            color: theme.colorScheme.error.withValues(
+                              alpha: 0.12,
+                            ),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: theme.colorScheme.error),
                           ),
@@ -274,8 +276,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onChanged: (_) {
                         if (_emailError != null) {
                           setState(
-                            () => _emailError =
-                                Validators.email(_emailController.text),
+                            () => _emailError = Validators.email(
+                              _emailController.text,
+                            ),
                           );
                         }
                       },
@@ -329,8 +332,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed:
-                            isLoading ? null : _showForgotPasswordDialog,
+                        onPressed: isLoading ? null : _showForgotPasswordDialog,
                         child: const Text('Forgot password?'),
                       ),
                     ),
@@ -349,8 +351,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed:
-                          isLoading ? null : () => context.go('/register'),
+                      onPressed: isLoading
+                          ? null
+                          : () => context.go('/register'),
                       child: const Text('Create account'),
                     ),
                     const SizedBox(height: 20),
