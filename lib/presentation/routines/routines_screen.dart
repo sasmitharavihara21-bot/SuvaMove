@@ -511,6 +511,9 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                                                     backgroundColor: theme
                                                         .colorScheme
                                                         .secondaryContainer,
+                                                    foregroundColor: theme
+                                                        .colorScheme
+                                                        .onSecondaryContainer,
                                                   ),
                                                 if (isDoneToday)
                                                   _RoutineBadge(
@@ -520,6 +523,9 @@ class _RoutinesScreenState extends ConsumerState<RoutinesScreen> {
                                                     backgroundColor: theme
                                                         .colorScheme
                                                         .primaryContainer,
+                                                    foregroundColor: theme
+                                                        .colorScheme
+                                                        .onPrimaryContainer,
                                                   ),
                                               ],
                                             ),
@@ -598,16 +604,19 @@ class _RoutineBadge extends StatelessWidget {
   const _RoutineBadge({
     required this.label,
     required this.backgroundColor,
+    this.foregroundColor,
     this.icon,
   });
 
   final String label;
   final Color backgroundColor;
+  final Color? foregroundColor;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fg = foregroundColor ?? theme.colorScheme.onPrimaryContainer;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -618,7 +627,7 @@ class _RoutineBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12),
+            Icon(icon, size: 12, color: fg),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -626,6 +635,7 @@ class _RoutineBadge extends StatelessWidget {
               label,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
+                color: fg,
                 fontWeight: FontWeight.w700,
               ),
             ),

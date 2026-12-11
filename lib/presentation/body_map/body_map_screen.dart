@@ -381,6 +381,9 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
                             runSpacing: 4,
                             children: [
                               TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
                                 onPressed: () => _openSuggestionAreaPicker(
                                   context,
                                   latestMap,
@@ -388,6 +391,9 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
                                 child: const Text('Choose area'),
                               ),
                               TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
                                 onPressed: () => context.go('/routines'),
                                 child: const Text('View all'),
                               ),

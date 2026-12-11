@@ -203,11 +203,13 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   late TtsService _tts;
   int? _lastSpokenCountdownSecond;
   List<SessionStep> _quickResetExercisePool = const [];
+  bool _postSessionPainLogged = false;
   bool _disposed = false;
 
   @override
   Future<SessionUiState> build() async {
     _disposed = false;
+    _postSessionPainLogged = false;
     _lastSpokenCountdownSecond = null;
     _wakelock = ref.read(wakelockServiceProvider);
     _haptics = ref.read(hapticsServiceProvider);
@@ -576,7 +578,9 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   /// without creating a new `SessionLog`.
   Future<void> addOneMinute() async {
     final current = state.asData?.value;
-    if (current == null) return;
+    if (current == null || current.machine.phase != SessionPhase.completed) {
+      return;
+    }
     final extra = _planBuilder.buildOneMinuteExtension(current.machine.plan);
     if (extra.isEmpty) return;
 
@@ -637,6 +641,9 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     if (current == null) {
       return const Failure(UnknownFailure(message: 'No active session.'));
     }
+    if (current.isSaving || current.isSaved) {
+      return const Success(null);
+    }
 
     _ticker?.stop();
     await _wakelock.disable();
@@ -691,7 +698,8 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     if (_disposed) return const Success(null);
     return res.fold(
       onSuccess: (_) async {
-        if (isCompleted) {
+        if (isCompleted && !_postSessionPainLogged) {
+          _postSessionPainLogged = true;
           final latestPainMap =
               ref.read(latestPainPerAreaProvider).asData?.value ?? const {};
           final prevEntry = latestPainMap[current.machine.plan.bodyArea];

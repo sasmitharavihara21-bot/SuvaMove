@@ -285,15 +285,13 @@ class _CalendarDayCell extends StatelessWidget {
     if (avg == null) {
       bgColor = theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45);
       fgColor = theme.colorScheme.onSurface;
-    } else if (avg <= 3) {
-      bgColor = painColors.mild;
-      fgColor = Colors.white;
-    } else if (avg <= 6) {
-      bgColor = painColors.moderate;
-      fgColor = SuvaTheme.navy;
     } else {
-      bgColor = painColors.strong;
-      fgColor = Colors.white;
+      bgColor = avg <= 3
+          ? painColors.mild
+          : (avg <= 6 ? painColors.moderate : painColors.strong);
+      fgColor = bgColor.computeLuminance() > 0.179
+          ? const Color(0xFF111827)
+          : Colors.white;
     }
 
     return Semantics(
