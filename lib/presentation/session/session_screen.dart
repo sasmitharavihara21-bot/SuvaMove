@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
+import 'package:suvamove/core/utils/app_logger.dart';
 import 'package:suvamove/core/widgets/state_widgets.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_pain_slider.dart';
@@ -113,7 +114,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
           ),
         ),
         error: (error, stackTrace) {
-          debugPrint('Unable to load session ($_providerKey): $error\n$stackTrace');
+          AppLogger.error('Unable to load session ($_providerKey)', error, stackTrace);
           return Scaffold(
             backgroundColor: SuvaTheme.navy,
             body: SafeArea(
