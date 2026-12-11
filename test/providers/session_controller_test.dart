@@ -6,6 +6,7 @@ import 'package:suvamove/core/errors/app_failure.dart';
 import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/core/services/tts_service.dart';
 import 'package:suvamove/data/local/app_database.dart';
+import 'package:suvamove/data/repositories/pain_repository.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/data/repositories/session_repository.dart';
 import 'package:suvamove/domain/services/session_machine.dart';
@@ -17,6 +18,8 @@ import 'package:suvamove/providers/voice_guidance_provider.dart';
 class _MockRoutineRepository extends Mock implements RoutineRepository {}
 
 class _MockSessionRepository extends Mock implements SessionRepository {}
+
+class _MockPainRepository extends Mock implements PainRepository {}
 
 class _FakeTicker implements SessionTicker {
   void Function(Duration elapsed)? _onTick;
@@ -142,6 +145,18 @@ void main() {
       () async {
     final mockRoutineRepo = _MockRoutineRepository();
     final mockSessionRepo = _MockSessionRepository();
+    final mockPainRepo = _MockPainRepository();
+    when(
+      () => mockPainRepo.create(
+        bodyArea: any(named: 'bodyArea'),
+        side: any(named: 'side'),
+        painLevel: any(named: 'painLevel'),
+        painType: any(named: 'painType'),
+        note: any(named: 'note'),
+        triggers: any(named: 'triggers'),
+        loggedAt: any(named: 'loggedAt'),
+      ),
+    ).thenAnswer((_) async => const Success('p_after'));
     final ticker = _FakeTicker();
     final wakelock = _FakeWakelock();
     final haptics = _FakeHaptics();
@@ -178,6 +193,7 @@ void main() {
       overrides: [
         routineRepositoryProvider.overrideWithValue(mockRoutineRepo),
         sessionRepositoryProvider.overrideWithValue(mockSessionRepo),
+        painRepositoryProvider.overrideWithValue(mockPainRepo),
         sessionTickerFactoryProvider.overrideWithValue(() => ticker),
         wakelockServiceProvider.overrideWithValue(wakelock),
         hapticsServiceProvider.overrideWithValue(haptics),
@@ -253,5 +269,16 @@ void main() {
       container.read(sessionControllerProvider('r1')).asData!.value.isSaved,
       isTrue,
     );
+    verify(
+      () => mockPainRepo.create(
+        bodyArea: 'neck',
+        side: 'both',
+        painLevel: 4,
+        painType: 'stiff',
+        note: 'After Neck Flow',
+        triggers: any(named: 'triggers'),
+        loggedAt: any(named: 'loggedAt'),
+      ),
+    ).called(1);
   });
 }

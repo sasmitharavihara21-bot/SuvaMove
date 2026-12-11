@@ -656,7 +656,20 @@ class SessionController extends AsyncNotifier<SessionUiState> {
 
     if (_disposed) return const Success(null);
     return res.fold(
-      onSuccess: (_) {
+      onSuccess: (_) async {
+        if (isCompleted) {
+          final latestPainMap =
+              ref.read(latestPainPerAreaProvider).asData?.value ?? const {};
+          final prevEntry = latestPainMap[current.machine.plan.bodyArea];
+          await ref.read(painRepositoryProvider).create(
+                bodyArea: current.machine.plan.bodyArea,
+                side: prevEntry?.side ?? 'both',
+                painLevel: effectivePainAfter,
+                painType: prevEntry?.painType ?? 'stiff',
+                note: 'After ${current.machine.plan.title}',
+              );
+          if (_disposed) return const Success(null);
+        }
         state = AsyncData(
           state.asData!.value.copyWith(
             sessionId: sessionId,

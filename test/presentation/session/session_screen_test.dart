@@ -7,6 +7,7 @@ import 'package:suvamove/core/errors/result.dart';
 import 'package:suvamove/core/theme/suva_theme.dart';
 import 'package:suvamove/data/local/app_database.dart';
 import 'package:suvamove/data/repositories/exercise_repository.dart';
+import 'package:suvamove/data/repositories/pain_repository.dart';
 import 'package:suvamove/data/repositories/routine_repository.dart';
 import 'package:suvamove/data/repositories/session_repository.dart';
 import 'package:suvamove/presentation/session/session_screen.dart';
@@ -19,6 +20,8 @@ class _MockRoutineRepository extends Mock implements RoutineRepository {}
 class _MockExerciseRepository extends Mock implements ExerciseRepository {}
 
 class _MockSessionRepository extends Mock implements SessionRepository {}
+
+class _MockPainRepository extends Mock implements PainRepository {}
 
 class _FakeTicker implements SessionTicker {
   void Function(Duration elapsed)? _onTick;
@@ -133,6 +136,18 @@ void main() {
 
     final mockRoutine = _MockRoutineRepository();
     final mockSession = _MockSessionRepository();
+    final mockPain = _MockPainRepository();
+    when(
+      () => mockPain.create(
+        bodyArea: any(named: 'bodyArea'),
+        side: any(named: 'side'),
+        painLevel: any(named: 'painLevel'),
+        painType: any(named: 'painType'),
+        note: any(named: 'note'),
+        triggers: any(named: 'triggers'),
+        loggedAt: any(named: 'loggedAt'),
+      ),
+    ).thenAnswer((_) async => const Success('p_after'));
     final ticker = _FakeTicker();
 
     when(() => mockRoutine.watchById('r1'))
@@ -175,6 +190,7 @@ void main() {
         overrides: [
           routineRepositoryProvider.overrideWithValue(mockRoutine),
           sessionRepositoryProvider.overrideWithValue(mockSession),
+          painRepositoryProvider.overrideWithValue(mockPain),
           sessionTickerFactoryProvider.overrideWithValue(() => ticker),
           wakelockServiceProvider.overrideWithValue(_FakeWakelock()),
           hapticsServiceProvider.overrideWithValue(_FakeHaptics()),
