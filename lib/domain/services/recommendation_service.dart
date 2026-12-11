@@ -40,6 +40,23 @@ class RecommendationService {
     'legs': 'preset_leg_reset',
   };
 
+  /// Builds a [RoutineSuggestion] for an explicitly chosen [area].
+  RoutineSuggestion suggestForArea(
+    String area, {
+    Set<String>? availableRoutineIds,
+  }) {
+    final candidate = _areaToPreset[area] ?? fallbackRoutineId;
+    final routineId = (availableRoutineIds == null ||
+            availableRoutineIds.contains(candidate))
+        ? candidate
+        : fallbackRoutineId;
+    final areaLabel = BodyArea.fromString(area).label.toLowerCase();
+    return RoutineSuggestion(
+      routineId: routineId,
+      reason: 'Chosen by you for $areaLabel.',
+    );
+  }
+
   /// Suggests a routine from [recentPain], [workType], and [now].
   RoutineSuggestion suggest({
     required List<PainRecord> recentPain,

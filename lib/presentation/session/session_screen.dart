@@ -6,6 +6,7 @@ import 'package:suvamove/core/widgets/state_widgets.dart';
 import 'package:suvamove/core/widgets/suva_components.dart';
 import 'package:suvamove/core/widgets/suva_pain_slider.dart';
 import 'package:suvamove/core/widgets/suva_step_card.dart';
+import 'package:suvamove/domain/models/body_enums.dart';
 import 'package:suvamove/domain/services/session_machine.dart';
 import 'package:suvamove/providers/domain_providers.dart';
 import 'package:suvamove/providers/session_providers.dart';
@@ -275,6 +276,33 @@ class _PreCheckView extends ConsumerWidget {
             '${plan.steps.length} exercises · $durationText',
             style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
           ),
+          if (uiState.isQuickReset) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Focus area',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: Colors.white70,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final area in BodyArea.values) ...[
+                    ChoiceChip(
+                      label: Text(area.label),
+                      selected: plan.bodyArea == area.name,
+                      onSelected: (_) =>
+                          controller.selectQuickResetArea(area.name),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           Text(
             'How strong is the pain now?',

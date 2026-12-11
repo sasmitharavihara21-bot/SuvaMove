@@ -133,6 +133,7 @@ class SessionUiState {
     this.saveError,
     this.notFound = false,
     this.voiceUnavailableHint = false,
+    this.isQuickReset = false,
   });
 
   /// Underlying pure [SessionMachineState].
@@ -156,6 +157,9 @@ class SessionUiState {
   /// `true` when TTS failed or no engine was available on this device.
   final bool voiceUnavailableHint;
 
+  /// `true` when this session is an auto/user-targeted Quick Reset.
+  final bool isQuickReset;
+
   /// Returns a copy with updated fields.
   SessionUiState copyWith({
     SessionMachineState? machine,
@@ -166,6 +170,7 @@ class SessionUiState {
     bool clearSaveError = false,
     bool? notFound,
     bool? voiceUnavailableHint,
+    bool? isQuickReset,
   }) {
     return SessionUiState(
       machine: machine ?? this.machine,
@@ -175,6 +180,7 @@ class SessionUiState {
       saveError: clearSaveError ? null : (saveError ?? this.saveError),
       notFound: notFound ?? this.notFound,
       voiceUnavailableHint: voiceUnavailableHint ?? this.voiceUnavailableHint,
+      isQuickReset: isQuickReset ?? this.isQuickReset,
     );
   }
 }
@@ -196,6 +202,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
   late HapticsService _haptics;
   late TtsService _tts;
   int? _lastSpokenCountdownSecond;
+  List<SessionStep> _quickResetExercisePool = const [];
   bool _disposed = false;
 
   @override
@@ -225,8 +232,9 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     final latestPainMap =
         ref.read(latestPainPerAreaProvider).asData?.value ?? const {};
 
+    final isQuickReset = effectivePlanId == 'quick-reset';
     late final SessionPlan plan;
-    if (effectivePlanId == 'quick-reset') {
+    if (isQuickReset) {
       final exercises =
           await ref.read(exerciseRepositoryProvider).watchAll().first;
       final steps = exercises
@@ -242,6 +250,7 @@ class SessionController extends AsyncNotifier<SessionUiState> {
             ),
           )
           .toList();
+      _quickResetExercisePool = steps;
 
       final chosenArea = _chooseQuickResetArea(latestPainMap);
       plan = _planBuilder.quickReset(area: chosenArea, allExercises: steps);
@@ -292,6 +301,31 @@ class SessionController extends AsyncNotifier<SessionUiState> {
     final defaultPain = latestPainMap[plan.bodyArea]?.painLevel ?? 5;
     return SessionUiState(
       machine: _machine.load(plan, defaultPain: defaultPain),
+      isQuickReset: isQuickReset,
+    );
+  }
+
+  /// Switches the target [BodyArea.name] of an active Quick Reset during
+  /// [SessionPhase.preCheck].
+  void selectQuickResetArea(String area) {
+    final current = state.asData?.value;
+    if (current == null ||
+        !current.isQuickReset ||
+        current.machine.phase != SessionPhase.preCheck ||
+        _quickResetExercisePool.isEmpty) {
+      return;
+    }
+    final latestPainMap =
+        ref.read(latestPainPerAreaProvider).asData?.value ?? const {};
+    final plan = _planBuilder.quickReset(
+      area: area,
+      allExercises: _quickResetExercisePool,
+    );
+    final defaultPain = latestPainMap[area]?.painLevel ?? current.machine.painBefore;
+    state = AsyncData(
+      current.copyWith(
+        machine: _machine.load(plan, defaultPain: defaultPain),
+      ),
     );
   }
 

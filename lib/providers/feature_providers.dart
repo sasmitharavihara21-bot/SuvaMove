@@ -187,12 +187,38 @@ final sessionStatsProvider = Provider<SessionStats>((ref) {
       );
 });
 
-/// Computes the home screen [RoutineSuggestion] from recent pain and profile.
+/// Optional manual body-area override for the Body Map's Suggested Routine
+/// card (`null` means auto-suggest based on highest recent pain).
+class SelectedSuggestionAreaNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Selects a [BodyArea.name] manually, or `null` for Auto.
+  void selectArea(String? area) => state = area;
+}
+
+/// Provides [SelectedSuggestionAreaNotifier].
+final selectedSuggestionAreaProvider =
+    NotifierProvider<SelectedSuggestionAreaNotifier, String?>(
+  SelectedSuggestionAreaNotifier.new,
+);
+
+/// Computes the home screen [RoutineSuggestion] from recent pain and profile,
+/// or from [selectedSuggestionAreaProvider] when manually chosen.
 final homeSuggestionProvider = Provider<RoutineSuggestion>((ref) {
+  final selectedArea = ref.watch(selectedSuggestionAreaProvider);
   final latestMap =
       ref.watch(latestPainPerAreaProvider).asData?.value ?? const {};
   final profile = ref.watch(profileProvider).asData?.value;
   final routines = ref.watch(routineLibraryProvider).asData?.value;
+  final availableIds = routines?.map((r) => r.id).toSet();
+
+  if (selectedArea != null) {
+    return ref.watch(recommendationServiceProvider).suggestForArea(
+          selectedArea,
+          availableRoutineIds: availableIds,
+        );
+  }
 
   final recentRecords = latestMap.values
       .map(
@@ -209,7 +235,7 @@ final homeSuggestionProvider = Provider<RoutineSuggestion>((ref) {
         recentPain: recentRecords,
         workType: profile?.workType,
         now: ref.watch(clockProvider)(),
-        availableRoutineIds: routines?.map((r) => r.id).toSet(),
+        availableRoutineIds: availableIds,
       );
 });
 

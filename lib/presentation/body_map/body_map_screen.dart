@@ -376,9 +376,22 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          TextButton(
-                            onPressed: () => context.go('/routines'),
-                            child: const Text('View all'),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              TextButton(
+                                onPressed: () => _openSuggestionAreaPicker(
+                                  context,
+                                  latestMap,
+                                ),
+                                child: const Text('Choose area'),
+                              ),
+                              TextButton(
+                                onPressed: () => context.go('/routines'),
+                                child: const Text('View all'),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -426,6 +439,67 @@ class _BodyMapScreenState extends ConsumerState<BodyMapScreen> {
       return '$routineName · Suggested for you · $formatted';
     }
     return '$routineName · Suggested for you';
+  }
+
+  Future<void> _openSuggestionAreaPicker(
+    BuildContext context,
+    Map<String, PainEntry> latestMap,
+  ) async {
+    final selected = ref.read(selectedSuggestionAreaProvider);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Choose focus area',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: const Text('Auto (highest recent pain)'),
+                  trailing: selected == null ? const Icon(Icons.check) : null,
+                  onTap: () {
+                    ref
+                        .read(selectedSuggestionAreaProvider.notifier)
+                        .selectArea(null);
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+                const Divider(),
+                for (final area in BodyArea.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(area.label),
+                    subtitle: latestMap[area.name] != null
+                        ? Text('Latest: ${latestMap[area.name]!.painLevel}/10')
+                        : null,
+                    trailing: selected == area.name
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () {
+                      ref
+                          .read(selectedSuggestionAreaProvider.notifier)
+                          .selectArea(area.name);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
