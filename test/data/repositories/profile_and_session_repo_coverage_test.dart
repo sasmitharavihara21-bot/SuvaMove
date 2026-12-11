@@ -542,7 +542,7 @@ void main() {
       expect(await repo.watchAll().first, isEmpty);
       expect(await repo.watchByArea('neck').first, isEmpty);
       expect(await repo.watchLatestPerArea().first, isEmpty);
-      expect((await repo.search()).valueOrNull, isEmpty);
+      expect((await repo.search()).failureOrNull, isA<UnauthorizedFailure>());
       expect(
         (await repo.create(
           bodyArea: 'neck',

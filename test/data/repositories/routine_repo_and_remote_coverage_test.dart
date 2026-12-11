@@ -340,6 +340,7 @@ void main() {
         'updatedAt': t0,
         'bodyArea': 'neck',
         'startedAt': t0,
+        'painBefore': 5,
         'exercisesCompleted': 2,
         'exercisesTotal': 3,
       });
