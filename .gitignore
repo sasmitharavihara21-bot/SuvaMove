@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Signing & local environment secrets
+key.properties
+**/key.properties
+*.jks
+*.keystore
+.env
+.env.*
+*.env
+
